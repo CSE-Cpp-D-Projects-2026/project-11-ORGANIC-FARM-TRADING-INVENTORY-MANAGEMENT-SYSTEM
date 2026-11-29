@@ -43,6 +43,14 @@ struct productData{
     int quantity;
 };
 
+struct orderData{
+    int orderID;
+    int buyerID;
+    int lotID;
+    int quantity;
+    string orderStatus;
+};
+
 bool isBlank(const string& str){
     if(str.empty()){
         cout << "Error: Field cannot be empty. \n";
@@ -778,10 +786,10 @@ public:
 };
 
 class InventoryManager{
-    vector<Inventory> inventory;
-
     public:
-        
+
+        vector<Inventory> inventory;
+
         void saveInventory()
         {
             ofstream fout("inventory.txt");
@@ -1078,6 +1086,154 @@ class InventoryManager{
         }
 };
 
+class OrderManager {
+    vector<orderData> orders;
+    vector<Inventory> inventory;
+
+    public:
+        void saveToFile() {
+        ofstream file("orders.txt");
+
+        if (!file.is_open()) {
+            cout << "ERROR: Could not open orders.txt\n";
+            return;
+        }
+
+        for (const orderData& order : orders) {
+            file << order.orderID << '\n'
+                 << order.buyerID << '\n'
+                 << order.lotID << '\n'
+                 << order.quantity << '\n'
+                 << order.orderStatus << '\n';
+        }
+
+        file.close();
+        cout << "Order data saved to: " << filesystem::absolute("orders.txt").string() << '\n';
+        }
+
+        void loadFromFile() {
+        ifstream file("orders.txt");
+
+        if (!file.is_open()) {
+            cout << "No existing orders.txt found. It will be created when you add an order.\n";
+            return;
+        }
+
+        orderData order;
+        while (file >> order.orderID) {
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!(file >> order.buyerID)) break;
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!(file >> order.lotID)) break;
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!(file >> order.quantity)) break;
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!getline(file, order.orderStatus)) break;
+
+            orders.push_back(order);            
+        }
+
+        file.close();
+        cout << "Loaded " << orders.size() << " order record(s) from orders.txt\n";
+    }
+
+        void validateOrderQuantity(InventoryManager& inventory, int lotID, int quantity) {
+            for (const Inventory& item : inventory.inventory) {
+                if (item.lotID == lotID) {
+                    if (quantity <= item.availableQty) {
+                        cout << "Order quantity is valid.\n";
+                    } else {
+                        cout << "Error: Order quantity exceeds available stock.\n";
+                    }
+                    return;
+                }
+            }
+            cout << "Error: Lot ID not found in inventory.\n";
+        }
+
+        void addOrder(InventoryManager& inventory) {
+            orderData newOrder;
+
+            cout << "Enter Order ID: ";
+            cin >> newOrder.orderID;
+
+            cout << "Enter Buyer ID: ";
+            cin >> newOrder.buyerID;
+
+            cout << "Enter Lot ID: ";
+            cin >> newOrder.lotID;
+
+            cout << "Enter Quantity: ";
+            cin >> newOrder.quantity;
+
+            validateOrderQuantity(inventory, newOrder.lotID, newOrder.quantity);
+
+            newOrder.orderStatus = "Pending";
+            orders.push_back(newOrder);
+            saveToFile();
+            cout << "Order added successfully!\n";
+        }
+        
+        void trackOrderStatus() {
+        int orderID;
+        string newStatus;
+        int choice;
+        bool found = false;
+
+        cout << "Enter Order ID: ";
+        cin >> orderID;
+
+        for (orderData& order : orders) {
+            if (order.orderID == orderID) {
+                found = true;
+
+                cout << "\nCurrent Order Status: " << order.orderStatus << endl;
+                cout << "\nSelect New Order Status:\n";
+                cout << "1. Pending\n";
+                cout << "2. Confirmed\n";
+                cout << "3. Shipped\n";
+                cout << "4. Delivered\n";
+                cout << "5. Cancelled\n";
+                cout << "Enter your choice: ";
+                cin >> choice;
+
+                switch (choice) {
+                    case 1:
+                        newStatus = "Pending";
+                        break;
+                    case 2:
+                        newStatus = "Confirmed";
+                        break;
+                    case 3:
+                        newStatus = "Shipped";
+                        break;
+                    case 4:
+                        newStatus = "Delivered";
+                        break;
+                    case 5:
+                        newStatus = "Cancelled";
+                        break;
+                    default:
+                        cout << "Invalid choice.\n";
+                        return;
+                }
+
+                order.orderStatus = newStatus;
+                cout << "Order status updated successfully to "
+                    << order.orderStatus << ".\n";
+                break;
+            }
+        }
+
+        if (!found) {
+            cout << "Order ID not found.\n";
+        }
+    }
+};
 void farmerMenu(Farmer& f) {
     int option;
 
