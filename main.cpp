@@ -500,6 +500,17 @@ public:
 
         return false;
     }
+
+    bool hasBuyerID(int buyerID) const
+    {
+        for (const BuyerData& buyer : buyers)
+        {
+            if (buyer.ID == buyerID)
+                return true;
+        }
+
+        return false;
+    }
 };
 
 class ProductManager {
@@ -1019,6 +1030,7 @@ class InventoryManager{
                 }
             }
         }
+        
         void sellStock ()
         {
             int searchID;
@@ -1051,6 +1063,7 @@ class InventoryManager{
                 }
             }
         }
+        
         void displayInventory()
         {
             if (inventory.empty()) {
@@ -1084,22 +1097,102 @@ class InventoryManager{
                 }
             }
         }
+
+        bool hasLot(int lotID) const
+        {
+            for (const Inventory& item : inventory)
+            {
+                if (item.lotID == lotID)
+                    return true;
+            }
+
+            return false;
+        }
+
+        bool reserveQuantity(int lotID, int quantity)
+        {
+            if (quantity <= 0)
+                return false;
+
+            for (Inventory& item : inventory)
+            {
+                if (item.lotID == lotID)
+                {
+                    if (item.availableQty < quantity)
+                        return false;
+
+                    item.availableQty -= quantity;
+                    item.reservedQty += quantity;
+                    saveInventory();
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        bool releaseStock(int lotID, int quantity)
+        {
+            if (quantity <= 0)
+                return false;
+
+            for (Inventory& item : inventory)
+            {
+                if (item.lotID == lotID)
+                {
+                    if (item.reservedQty < quantity)
+                        return false;
+
+                    item.reservedQty -= quantity;
+                    item.availableQty += quantity;
+                    saveInventory();
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        bool sellStock(int lotID, int quantity)
+        {
+            if (quantity <= 0)
+                return false;
+
+            for (Inventory& item : inventory)
+            {
+                if (item.lotID == lotID)
+                {
+                    if (item.reservedQty < quantity)
+                        return false;
+
+                    item.reservedQty -= quantity;
+                    item.soldQty += quantity;
+                    saveInventory();
+                    return true;
+                }
+            }
+
+            return false;
+        }
 };
 
-class OrderManager {
+class OrderManager{
     vector<orderData> orders;
-    vector<Inventory> inventory;
 
-    public:
-        void saveToFile() {
+public:
+
+    void saveToFile()
+    {
         ofstream file("orders.txt");
 
-        if (!file.is_open()) {
+        if (!file.is_open())
+        {
             cout << "ERROR: Could not open orders.txt\n";
             return;
         }
 
-        for (const orderData& order : orders) {
+        for (const orderData& order : orders)
+        {
             file << order.orderID << '\n'
                  << order.buyerID << '\n'
                  << order.lotID << '\n'
@@ -1108,132 +1201,294 @@ class OrderManager {
         }
 
         file.close();
-        cout << "Order data saved to: " << filesystem::absolute("orders.txt").string() << '\n';
-        }
+    }
 
-        void loadFromFile() {
+    void loadFromFile()
+    {
         ifstream file("orders.txt");
 
-        if (!file.is_open()) {
-            cout << "No existing orders.txt found. It will be created when you add an order.\n";
+        if (!file.is_open())
+        {
+            cout << "No existing orders.txt found.\n";
             return;
         }
 
         orderData order;
-        while (file >> order.orderID) {
+
+        while (file >> order.orderID)
+        {
             file.ignore(numeric_limits<streamsize>::max(), '\n');
 
-            if (!(file >> order.buyerID)) break;
+            if (!(file >> order.buyerID))
+                break;
+
             file.ignore(numeric_limits<streamsize>::max(), '\n');
 
-            if (!(file >> order.lotID)) break;
+            if (!(file >> order.lotID))
+                break;
+
             file.ignore(numeric_limits<streamsize>::max(), '\n');
 
-            if (!(file >> order.quantity)) break;
+            if (!(file >> order.quantity))
+                break;
+
             file.ignore(numeric_limits<streamsize>::max(), '\n');
 
-            if (!getline(file, order.orderStatus)) break;
+            if (!getline(file, order.orderStatus))
+                break;
 
-            orders.push_back(order);            
+            orders.push_back(order);
         }
 
         file.close();
-        cout << "Loaded " << orders.size() << " order record(s) from orders.txt\n";
+
+        cout << "Loaded " << orders.size()
+             << " order record(s).\n";
     }
 
-        void validateOrderQuantity(InventoryManager& inventory, int lotID, int quantity) {
-            for (const Inventory& item : inventory.inventory) {
-                if (item.lotID == lotID) {
-                    if (quantity <= item.availableQty) {
-                        cout << "Order quantity is valid.\n";
-                    } else {
-                        cout << "Error: Order quantity exceeds available stock.\n";
-                    }
-                    return;
-                }
-            }
-            cout << "Error: Lot ID not found in inventory.\n";
+    bool hasOrderID(int orderID) const
+    {
+        for (const orderData& order : orders)
+        {
+            if (order.orderID == orderID)
+                return true;
         }
 
-        void addOrder(InventoryManager& inventory) {
-            orderData newOrder;
+        return false;
+    }
 
-            cout << "Enter Order ID: ";
-            cin >> newOrder.orderID;
-
-            cout << "Enter Buyer ID: ";
-            cin >> newOrder.buyerID;
-
-            cout << "Enter Lot ID: ";
-            cin >> newOrder.lotID;
-
-            cout << "Enter Quantity: ";
-            cin >> newOrder.quantity;
-
-            validateOrderQuantity(inventory, newOrder.lotID, newOrder.quantity);
-
-            newOrder.orderStatus = "Pending";
-            orders.push_back(newOrder);
-            saveToFile();
-            cout << "Order added successfully!\n";
-        }
-        
-        void trackOrderStatus() {
-        int orderID;
-        string newStatus;
-        int choice;
-        bool found = false;
+    void addOrder(InventoryManager& inventory, Buyer& buyers){
+        orderData newOrder{};
 
         cout << "Enter Order ID: ";
-        cin >> orderID;
+        cin >> newOrder.orderID;
 
-        for (orderData& order : orders) {
-            if (order.orderID == orderID) {
-                found = true;
+        if (newOrder.orderID <= 0 ||
+            hasOrderID(newOrder.orderID))
+        {
+            cout << "Invalid or duplicate Order ID.\n";
+            return;
+        }
 
-                cout << "\nCurrent Order Status: " << order.orderStatus << endl;
-                cout << "\nSelect New Order Status:\n";
-                cout << "1. Pending\n";
-                cout << "2. Confirmed\n";
-                cout << "3. Shipped\n";
-                cout << "4. Delivered\n";
-                cout << "5. Cancelled\n";
-                cout << "Enter your choice: ";
-                cin >> choice;
+        cout << "Enter Buyer ID: ";
+        cin >> newOrder.buyerID;
 
-                switch (choice) {
-                    case 1:
-                        newStatus = "Pending";
-                        break;
-                    case 2:
-                        newStatus = "Confirmed";
-                        break;
-                    case 3:
-                        newStatus = "Shipped";
-                        break;
-                    case 4:
-                        newStatus = "Delivered";
-                        break;
-                    case 5:
-                        newStatus = "Cancelled";
-                        break;
-                    default:
-                        cout << "Invalid choice.\n";
-                        return;
+        if (!buyers.hasBuyerID(newOrder.buyerID))
+        {
+            cout << "Buyer ID does not exist.\n";
+            return;
+        }
+
+        cout << "Enter Lot ID: ";
+        cin >> newOrder.lotID;
+
+        if (!inventory.hasLot(newOrder.lotID))
+        {
+            cout << "Lot ID does not exist.\n";
+            return;
+        }
+
+        cout << "Enter Quantity: ";
+        cin >> newOrder.quantity;
+
+        if (newOrder.quantity <= 0)
+        {
+            cout << "Quantity must be greater than zero.\n";
+            return;
+        }
+
+        bool lotFound = false;
+
+        for (const Inventory& item : inventory.inventory)
+        {
+            if (item.lotID == newOrder.lotID)
+            {
+                lotFound = true;
+
+                if (newOrder.quantity > item.availableQty)
+                {
+                    cout << "Insufficient available stock.\n";
+                    return;
                 }
 
-                order.orderStatus = newStatus;
-                cout << "Order status updated successfully to "
-                    << order.orderStatus << ".\n";
                 break;
             }
         }
 
-        if (!found) {
-            cout << "Order ID not found.\n";
+        if (!lotFound)
+        {
+            cout << "Lot not found.\n";
+            return;
+        }
+
+        newOrder.orderStatus = "Pending";
+
+        orders.push_back(newOrder);
+        saveToFile();
+
+        cout << "Order placed successfully. Status: Pending\n";
+    }
+
+    void displayOrders() const{
+        if (orders.empty())
+        {
+            cout << "No orders available.\n";
+            return;
+        }
+
+        for (const orderData& order : orders)
+        {
+            cout << "\nOrder ID: " << order.orderID
+                 << "\nBuyer ID: " << order.buyerID
+                 << "\nLot ID: " << order.lotID
+                 << "\nQuantity: " << order.quantity
+                 << "\nStatus: " << order.orderStatus
+                 << "\n-------------------------\n";
         }
     }
+
+    void searchOrder() const{
+        int searchID;
+
+        cout << "Enter Order ID: ";
+        cin >> searchID;
+
+        for (const orderData& order : orders)
+        {
+            if (order.orderID == searchID)
+            {
+                cout << "\nOrder ID: " << order.orderID
+                     << "\nBuyer ID: " << order.buyerID
+                     << "\nLot ID: " << order.lotID
+                     << "\nQuantity: " << order.quantity
+                     << "\nStatus: " << order.orderStatus
+                     << '\n';
+                return;
+            }
+        }
+
+        cout << "Order not found.\n";
+    }
+
+    void trackOrderStatus(InventoryManager& inventory){
+        int orderID;
+        int choice;
+
+        cout << "Enter Order ID: ";
+        cin >> orderID;
+
+        for (orderData& order : orders)
+        {
+            if (order.orderID != orderID)
+                continue;
+
+            cout << "\nCurrent Status: "
+                 << order.orderStatus << '\n';
+
+            cout << "\n1. Confirm\n";
+            cout << "2. Ship\n";
+            cout << "3. Deliver\n";
+            cout << "4. Cancel\n";
+            cout << "Enter choice: ";
+            cin >> choice;
+
+            string newStatus;
+
+            switch (choice)
+            {
+                case 1:
+                    newStatus = "Confirmed";
+                    break;
+
+                case 2:
+                    newStatus = "Shipped";
+                    break;
+
+                case 3:
+                    newStatus = "Delivered";
+                    break;
+
+                case 4:
+                    newStatus = "Cancelled";
+                    break;
+
+                default:
+                    cout << "Invalid choice.\n";
+                    return;
+            }
+
+            if (newStatus == "Confirmed")
+            {
+                if (order.orderStatus != "Pending")
+                {
+                    cout << "Only pending orders can be confirmed.\n";
+                    return;
+                }
+
+                if (!inventory.reserveQuantity(
+                        order.lotID, order.quantity))
+                {
+                    cout << "Unable to reserve stock.\n";
+                    return;
+                }
+            }
+            else if (newStatus == "Shipped")
+            {
+                if (order.orderStatus != "Confirmed")
+                {
+                    cout << "Only confirmed orders can be shipped.\n";
+                    return;
+                }
+
+                if (!inventory.sellStock(
+                        order.lotID, order.quantity))
+                {
+                    cout << "Unable to update sold stock.\n";
+                    return;
+                }
+            }
+            else if (newStatus == "Delivered")
+            {
+                if (order.orderStatus != "Shipped")
+                {
+                    cout << "Only shipped orders can be delivered.\n";
+                    return;
+                }
+            }
+            else if (newStatus == "Cancelled")
+            {
+                if (order.orderStatus == "Pending")
+                {
+                }
+                else if (order.orderStatus == "Confirmed")
+                {
+                    if (!inventory.releaseStock(
+                            order.lotID, order.quantity))
+                    {
+                        cout << "Unable to release reserved stock.\n";
+                        return;
+                    }
+                }
+                else
+                {
+                    cout << "This order cannot be cancelled.\n";
+                    return;
+                }
+            }
+
+            order.orderStatus = newStatus;
+            saveToFile();
+
+            cout << "Order status updated to "
+                 << order.orderStatus << ".\n";
+
+            return;
+        }
+
+        cout << "Order ID not found.\n";
+    }
 };
+
 void farmerMenu(Farmer& f) {
     int option;
 
