@@ -24,12 +24,13 @@ struct BuyerData {
     int ID;
 };
 
-struct lotData {
+struct Inventory{
     int lotID;
-    int farmerID;
     int productID;
-    int quantity;
-    string status;
+    int harvestedQty;
+    int availableQty;
+    int reservedQty;
+    int soldQty;
 };
 
 struct productData{
@@ -125,13 +126,21 @@ public:
 
         FarmerData farmer;
         while (file >> farmer.ID) {
+            do{
+                if (!(file >> farmer.ID)) break;
+            } while(! validateFarmerReference(farmer.ID)); 
+
             file.ignore(numeric_limits<streamsize>::max(), '\n');
-            getline(file, farmer.name);
-            file >> farmer.age;
+
+            if (!getline(file, farmer.name)) break;
+            if (!(file >> farmer.age)) break;
+
             file.ignore(numeric_limits<streamsize>::max(), '\n');
-            getline(file, farmer.addressof);
-            getline(file, farmer.phone);
-            getline(file, farmer.village);
+
+            if (!getline(file, farmer.addressof)) break;
+            if (!getline(file, farmer.phone)) break;
+            if (!getline(file, farmer.village)) break;
+
             farmers.push_back(farmer);
         }
 
@@ -326,12 +335,16 @@ public:
         BuyerData buyer;
         while (file >> buyer.ID) {
             file.ignore(numeric_limits<streamsize>::max(), '\n');
-            getline(file, buyer.name);
-            file >> buyer.age;
+
+            if (!getline(file, buyer.name)) break;
+            if (!(file >> buyer.age)) break;
+
             file.ignore(numeric_limits<streamsize>::max(), '\n');
-            getline(file, buyer.addressof);
-            getline(file, buyer.phone);
-            getline(file, buyer.buyertype);
+
+            if (!getline(file, buyer.addressof)) break;
+            if (!getline(file, buyer.phone)) break;
+            if (!getline(file, buyer.buyertype)) break;
+
             buyers.push_back(buyer);
         }
 
@@ -518,15 +531,21 @@ public:
 
         productData product;
         while (file >> product.productID) {
-            file >> product.farmerID;
             file.ignore(numeric_limits<streamsize>::max(), '\n');
-            getline(file, product.productname);
-            file >> product.grade;
-            file >> product.price;
+
+            if (!(file >> product.farmerID)) break;
             file.ignore(numeric_limits<streamsize>::max(), '\n');
-            getline(file, product.harvestdate);
-            file >> product.quantity;
-            products.push_back(product);
+
+            if (!getline(file, product.productname)) break;
+            if (!(file >> product.grade)) break;
+            if (!(file >> product.price)) break;
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!getline(file, product.harvestdate)) break;
+            if (!(file >> product.quantity)) break;
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            products.push_back(product);            
         }
 
         file.close();
@@ -536,6 +555,14 @@ public:
     bool validateFarmerReference(Farmer& f, int farmerID)
     {
         return f.validateFarmerReference(farmerID);
+    }
+
+    bool hasProductID(int productID) const
+    {
+        for (const productData& product : products) {
+            if (product.productID == productID) return true;
+        }
+        return false;
     }
 
     bool validateQuantity(int quantity)
@@ -750,18 +777,305 @@ public:
     }
 };
 
-class lot{
-    vector<lotData> lots;
+class InventoryManager{
+    vector<Inventory> inventory;
 
     public:
-    void addLot(){
+        
+        void saveInventory()
+        {
+            ofstream fout("inventory.txt");
+            if (!fout.is_open()) {
+                    cout << "ERROR: Could not open inventory.txt\n";
+                    return;
+                }
 
-    }
+            for(size_t i = 0; i < inventory.size(); i++)
+            {
+                fout << inventory[i].lotID << " "
+                    << inventory[i].productID << " "
+                    << inventory[i].harvestedQty << " "
+                    << inventory[i].availableQty << " "
+                    << inventory[i].reservedQty << " "
+                    << inventory[i].soldQty << endl;
+            }
 
-    void displayLot(){
+            fout.close();
+        }
 
-    }
+        void loadInventory()
+        {
+            ifstream fin("inventory.txt");
+            if (!fin.is_open())
+            {
+                cout << "No existing inventory.txt found. It will be created when you add a lot.\n";
+                return;
+            }
+            Inventory temp{};
+            while ( fin >> temp.lotID >> temp.productID >> temp.harvestedQty >> temp.availableQty >> temp.reservedQty >> temp.soldQty )
+            {
+                inventory.push_back(temp);
+            }
 
+            fin.close();
+
+
+
+        }
+        
+        void addLot(ProductManager& products)
+        {
+            Inventory inv{};
+            cout << "Enter the lot ID: ";
+            cin >> inv.lotID;
+            if (inv.lotID <= 0) {
+                cout << "Invalid lot ID. Must be positive.\n";
+                return;
+            }
+            for (const Inventory& current : inventory) {
+                if (current.lotID == inv.lotID) {
+                    cout << "Duplicate lot ID found!\n";
+                    return;
+                }
+            }
+
+            cout << "Enter the product ID: ";
+            cin >> inv.productID;
+            if (!products.hasProductID(inv.productID)) {
+                cout << "Error: Product ID does not exist. Lot rejected.\n";
+                return;
+            }
+
+            cout << "Enter the harvested quantity: ";
+            cin >> inv.harvestedQty;
+            if (inv.harvestedQty <= 0) {
+                cout << "Invalid harvested quantity!\n";
+                return;
+            }
+            inv.availableQty = inv.harvestedQty;
+            inv.reservedQty = 0;
+            inv.soldQty = 0;
+            inventory.push_back(inv);
+            saveInventory();
+            cout << "Lot added successfully!\n";
+        }
+
+        void search ()
+
+        {
+            int searchID ;
+            cout<<"Enter the lot ID which should be searched :";
+            cin>>searchID ;
+            for( size_t i=0 ; i<inventory.size() ; i++)
+            {
+                if( inventory[i].lotID == searchID )
+                {
+                    cout<<" Lot found !"<<endl ;
+                    cout<<"Lot ID : "<<inventory[i].lotID<<endl ;
+                    cout<<"Produce ID : "<<inventory[i].productID<<endl ;
+                    cout<<"Harvested Quantity : "<<inventory[i].harvestedQty<<endl ;
+                    cout<<"Available Quantity : "<<inventory[i].availableQty<<endl ;
+                    cout<<"Reserved Quantity : "<<inventory[i].reservedQty<<endl ;
+                    cout<<"Sold Quantity : "<<inventory[i].soldQty<<endl ;
+                    return ;
+                }
+            }
+            cout<<" Lot with ID "<<searchID<<" not found !"<<endl ;
+
+        }
+
+        void modifyInventory()
+
+        {
+            int searchID ;
+            cout<<"Enter the lot ID which should be modified :";
+            cin>>searchID ;
+            for( size_t i=0 ; i<inventory.size() ; i++)
+            {
+                if( inventory[i].lotID == searchID )
+                {
+                    cout<<" Lot found !"<<endl ;
+                    cout<<"Enter new harvested quantity :";
+                    cin>>inventory[i].harvestedQty ;
+                    if( inventory[i].harvestedQty <= 0 )
+                    {
+                        cout<<" Invalid harvested quantity !"<<endl ;
+                        return ;
+                    }
+                    inventory[i].availableQty = inventory[i].harvestedQty - inventory[i].reservedQty - inventory[i].soldQty ;
+                    saveInventory() ;
+                    cout<<" Inventory updated successfully !"<<endl ;
+                    return ;
+                }
+            }
+            cout<<" Lot with ID "<<searchID<<" not found !"<<endl ;
+
+        }
+
+        void checkAvailability()
+        {
+            int searchID;
+            int requiredQty;
+            cout<<"Enter the lot ID :";
+            cin>>searchID ;
+            for( size_t i=0 ; i<inventory.size() ; i++)
+            {
+                if( inventory[i].lotID == searchID )
+                {
+                    cout<<" Lot found !"<<endl ;
+                    cout<<"Enter the requried Quantity :";
+                    cin>>requiredQty ;
+                    if(requiredQty <= 0)
+                    {
+                        cout << "Invalid required quantity!" << endl;
+                        return;
+                    }
+                    if( requiredQty <= inventory[i].availableQty )
+                    {
+                        cout<<" Required quantity is available !"<<endl ;
+                    }
+                    else
+                    {
+                        cout<<" Required quantity is not available !"<<endl ;
+                    }
+                    
+                }
+            }
+            
+        }
+
+        void reserveQuantity()
+        {
+            int searchID;
+            int requiredQty;
+            cout<<"Enter the lot ID :";
+            cin>>searchID ;
+            for( size_t i=0 ; i<inventory.size() ; i++)
+            {
+                if( inventory[i].lotID == searchID )
+                {
+                    cout<<" Lot found !"<<endl ;
+                    cout<<"Enter the requried Quantity :";
+                    cin>>requiredQty ;
+                    if(requiredQty <= 0)
+                    {
+                        cout << "Invalid required quantity!" << endl;
+                        return;
+                    }
+                    if( requiredQty <= inventory[i].availableQty )
+                    {
+                        inventory[i].reservedQty += requiredQty ;
+                        inventory[i].availableQty -= requiredQty ;
+                        saveInventory() ;
+                        cout<<" Required quantity is reserved successfully !"<<endl ;
+                    }
+                    else
+                    {
+                        cout<<" Required quantity is not available !"<<endl ;
+                    }
+                    
+                }
+            }
+            
+        }
+
+        void releaseStock ()
+        {
+            int searchID;
+            int requiredQty;
+            cout<<"Enter the lot ID :";
+            cin>>searchID ;
+            for( size_t i=0 ; i<inventory.size() ; i++ )
+            {
+                if( inventory[i].lotID == searchID )
+                {
+                    cout<<" lot Found ! "<<endl ;
+                    cout<<" Enter the Quantity to be realeased :";
+                    cin>>requiredQty ;
+                    if (requiredQty <= 0)
+                    {
+                        cout << "Invalid required quantity!" << endl;
+                        return;
+                    }
+                    if( requiredQty <= inventory[i].reservedQty)
+                    {
+                        inventory[i].reservedQty -= requiredQty ;
+                        inventory[i].availableQty += requiredQty ;
+                        saveInventory() ;
+                        cout<<" Required quantity is released successfully !"<<endl ;
+                    }
+                    else
+                    {
+                        cout<<" Required quantity is not available in reserved stock !"<<endl ;
+                    }
+                }
+            }
+        }
+        void sellStock ()
+        {
+            int searchID;
+            int requiredQty;
+            cout<<"Enter the lot ID :";
+            cin>>searchID ;
+            for( size_t i=0 ; i<inventory.size() ; i++ )
+            {
+                if( inventory[i].lotID == searchID )
+                {
+                    cout<<" lot Found ! "<<endl ;
+                    cout<<" Enter the Quantity to be sold :";
+                    cin>>requiredQty ;
+                    if (requiredQty <= 0)
+                    {
+                        cout << "Invalid required quantity!" << endl;
+                        return;
+                    }
+                    if( requiredQty <= inventory[i].reservedQty)
+                    {
+                        inventory[i].reservedQty -= requiredQty ;
+                        inventory[i].soldQty += requiredQty ;
+                        saveInventory() ;
+                        cout<<" Required quantity is sold successfully !"<<endl ;
+                    }
+                    else
+                    {
+                        cout<<" Required quantity is not available in reserved stock !"<<endl ;
+                    }
+                }
+            }
+        }
+        void displayInventory()
+        {
+            if (inventory.empty()) {
+                cout << "No inventory lots available.\n";
+                return;
+            }
+            for (const Inventory& item : inventory) {
+                cout << "\nLot ID: " << item.lotID
+                     << "\nProduct ID: " << item.productID
+                     << "\nHarvested: " << item.harvestedQty
+                     << "\nAvailable: " << item.availableQty
+                     << "\nReserved: " << item.reservedQty
+                     << "\nSold: " << item.soldQty << "\n";
+            }
+        }
+
+        void lowStockReport()
+        {
+            cout<<"-----------------Low Stock Report------------------\n";
+            for( size_t i=0 ; i<inventory.size() ; i++)
+            {
+                if( inventory[i].availableQty < 10 )
+                {
+                    cout<<"Lot ID : "<<inventory[i].lotID<<endl ;
+                    cout<<"Produce ID : "<<inventory[i].productID<<endl ;
+                    cout<<"Harvested Quantity : "<<inventory[i].harvestedQty<<endl ;
+                    cout<<"Available Quantity : "<<inventory[i].availableQty<<endl ;
+                    cout<<"Reserved Quantity : "<<inventory[i].reservedQty<<endl ;
+                    cout<<"Sold Quantity : "<<inventory[i].soldQty<<endl ;
+                    cout<<"---------------------------------------------------------\n";
+                }
+            }
+        }
 };
 
 void farmerMenu(Farmer& f) {
@@ -874,14 +1188,69 @@ void productMenu(ProductManager& p, Farmer& f) {
     } while (true);
 }
 
+void inventoryMenu(InventoryManager& inventory, ProductManager& products)
+{
+    int option;
+    do {
+        cout << "\n========== Inventory Management ==========\n";
+        cout << "1. Add lot\n";
+        cout << "2. Search lot\n";
+        cout << "3. Modify lot\n";
+        cout << "4. Display inventory\n";
+        cout << "5. Check availability\n";
+        cout << "6. Reserve quantity\n";
+        cout << "7. Release reserved stock\n";
+        cout << "8. Sell reserved stock\n";
+        cout << "9. Low-stock report\n";
+        cout << "10. Main menu\n";
+        cout << "Enter your option: ";
+        cin >> option;
+        switch (option) {
+            case 1: 
+                inventory.addLot(products);
+                break;
+            case 2: 
+                inventory.search(); 
+                break;
+            case 3: 
+                inventory.modifyInventory(); 
+                break;
+            case 4: 
+                inventory.displayInventory(); 
+                break;
+            case 5: 
+                inventory.checkAvailability(); 
+                break;
+            case 6: 
+                inventory.reserveQuantity(); 
+                break;
+            case 7: 
+                inventory.releaseStock(); 
+                break;
+            case 8: 
+                inventory.sellStock(); 
+                break;
+            case 9: 
+                inventory.lowStockReport(); 
+                break;
+            case 10: 
+                return;
+            default: 
+                cout << "Invalid option!\n";
+        }
+    } while (true);
+}
+
 int main() {
     Farmer f;
     Buyer b;
     ProductManager p;
+    InventoryManager inventory;
 
     f.loadFromFile();
     b.loadFromFile();
     p.loadFromFile();
+    inventory.loadInventory();
 
     int choice = 0;
 
@@ -890,7 +1259,8 @@ int main() {
         cout << "1. Farmer Management\n";
         cout << "2. Buyer Management\n";
         cout << "3. Product Management\n";
-        cout << "4. exit\n";
+        cout << "4. Inventory Management\n";
+        cout << "5. exit\n";
         cout << "Enter your choice: ";
         cin >> choice;
 
@@ -905,6 +1275,9 @@ int main() {
                 productMenu(p, f);
                 break;
             case 4:
+                inventoryMenu(inventory, p);
+                break;
+            case 5:
                 cout << "Exiting program...\n";
                 return 0;
             default:
