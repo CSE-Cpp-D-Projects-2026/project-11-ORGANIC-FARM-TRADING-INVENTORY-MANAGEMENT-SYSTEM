@@ -119,10 +119,6 @@ bool isValidAge(int age){
     return true;
 }
 
-bool checkFarmerExists(int ID){
-
-}
-
 class Farmer {
     vector<FarmerData> farmers;
 
@@ -339,6 +335,15 @@ public:
         return false;
     }
 
+    bool checkFarmerExists(int id) const {
+        for (const FarmerData& farmer : farmers) {
+            if (farmer.ID == id) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     const vector<FarmerData>& getFarmers() const {
         return farmers;
     }
@@ -430,13 +435,23 @@ public:
             getline(cin, b.buyertype);
         } while (isBlank(b.buyertype));
 
-        cout << "ID: ";
-        cin >> b.ID;
+        do {
+            cout << "ID: ";
+            cin >> b.ID;
 
-        if (b.ID <= 0 || b.age <= 0) {
-            cout << "Error: Invalid or empty fields.\n";
-            return;
-        }
+            if(b.ID < 0){
+                cout << "Error : Id cannot be negative";
+                continue;
+            }
+
+            if(checkBuyerExists(b.ID)){
+                cout <<  "Error : buyer already exists";
+                continue;
+            }
+
+            break;
+
+        }while(true);
 
         buyers.push_back(b);
         saveToFile();
@@ -549,6 +564,15 @@ public:
         return false;
     }
 
+    bool checkBuyerExists(int ID) const{
+        for(const BuyerData& buyer : buyers){
+            if(buyer.ID == ID){
+                return true;
+            }   
+        }
+        return false;
+    }
+     
     const vector<BuyerData>& getBuyers() const
     {
         return buyers;
@@ -1574,7 +1598,6 @@ public:
     }
 };
 
-
 class InvoiceManager {
     vector<InvoiceData> invoice;
 
@@ -1838,7 +1861,6 @@ class InvoiceManager {
         }
     }
 };
-
 
 class PaymentManager {
     vector<PaymentData> payments;
