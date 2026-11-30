@@ -4,3 +4,5 @@ products.txt
 .vscode
 inventory.txt
 orders.txt
+invoices.txt
+payments.txt

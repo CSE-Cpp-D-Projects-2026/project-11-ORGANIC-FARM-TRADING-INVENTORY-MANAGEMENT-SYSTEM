@@ -51,6 +51,26 @@ struct orderData{
     string orderStatus;
 };
 
+struct InvoiceData
+{
+    int invoiceID;
+    int orderID;
+    int buyerID;
+    double subtotal;
+    double totalAmount;
+    string invoiceDate;
+    string invoiceStatus;  // Unpaid, Partially Paid, Paid
+};
+
+struct PaymentData
+{
+    int paymentID;
+    int invoiceID;
+    double amountPaid;
+    string paymentDate;
+    string paymentMethod;  // Cash, UPI, Bank Transfer
+};
+
 bool isBlank(const string& str){
     if(str.empty()){
         cout << "Error: Field cannot be empty. \n";
@@ -305,6 +325,10 @@ public:
         }
         return false;
     }
+
+    const vector<FarmerData>& getFarmers() const {
+        return farmers;
+    }
 };
 
 class Buyer {
@@ -511,6 +535,11 @@ public:
 
         return false;
     }
+
+    const vector<BuyerData>& getBuyers() const
+    {
+        return buyers;
+    }
 };
 
 class ProductManager {
@@ -582,6 +611,21 @@ public:
             if (product.productID == productID) return true;
         }
         return false;
+    }
+
+    double getProductPrice(int productID) const
+    {
+        for (const productData& product : products)
+        {
+            if (product.productID == productID)
+                return product.price;
+        }
+        return 0.0;
+    }
+
+    const vector<productData>& getProducts() const
+    {
+        return products;
     }
 
     bool validateQuantity(int quantity)
@@ -1174,6 +1218,16 @@ class InventoryManager{
 
             return false;
         }
+
+        int getProductID(int lotID) const
+        {
+            for (const Inventory& item : inventory)
+            {
+                if (item.lotID == lotID)
+                    return item.productID;
+            }
+            return -1;
+        }
 };
 
 class OrderManager{
@@ -1487,6 +1541,748 @@ public:
 
         cout << "Order ID not found.\n";
     }
+
+    const vector<orderData>& getOrders() const
+    {
+        return orders;
+    }
+
+    bool getOrder(int orderID, orderData& outOrder) const
+    {
+        for (const orderData& order : orders)
+        {
+            if (order.orderID == orderID)
+            {
+                outOrder = order;
+                return true;
+            }
+        }
+        return false;
+    }
+};
+
+
+class InvoiceManager {
+    vector<InvoiceData> invoice;
+
+    public:
+    void saveToFile(){
+        ofstream file("invoices.txt");
+
+        if (!file.is_open())
+        {
+            cout << "ERROR: Could not open invoices.txt\n";
+            return;
+        }
+
+        for (const InvoiceData& inv : invoice)
+        {
+            file << inv.invoiceID << '\n'
+                 << inv.orderID << '\n'
+                 << inv.buyerID << '\n'
+                 << inv.subtotal << '\n'
+                 << inv.totalAmount << '\n'
+                 << inv.invoiceDate << '\n'
+                 << inv.invoiceStatus << '\n';
+        }
+
+        file.close();
+    }
+
+    void loadFromFile(){
+        ifstream file("invoices.txt");
+
+        if (!file.is_open())
+        {
+            cout << "No existing invoices.txt found.\n";
+            return;
+        }
+
+        InvoiceData inv;
+
+        while (file >> inv.invoiceID)
+        {
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!(file >> inv.orderID))
+                break;
+
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!(file >> inv.buyerID))
+                break;
+
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!(file >> inv.subtotal))
+                break;
+
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!(file >> inv.totalAmount))
+                break;
+
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!getline(file, inv.invoiceDate))
+                break;
+
+            if (!getline(file, inv.invoiceStatus))
+                break;
+
+            invoice.push_back(inv);
+        }
+
+        file.close();
+
+        cout << "Loaded " << invoice.size()
+             << " invoice record(s).\n";
+    }
+
+    bool hasInvoiceID(int invoiceID) const
+    {
+        for (const InvoiceData& inv : invoice)
+        {
+            if (inv.invoiceID == invoiceID)
+                return true;
+        }
+
+        return false;
+    }
+
+    bool hasInvoiceForOrder(int orderID) const
+    {
+        for (const InvoiceData& inv : invoice)
+        {
+            if (inv.orderID == orderID)
+                return true;
+        }
+
+        return false;
+    }
+
+    void generateInvoice(OrderManager& orders, InventoryManager& inventory, ProductManager& products){
+        InvoiceData newInvoice{};
+
+        cout << "Enter Invoice ID: ";
+        cin >> newInvoice.invoiceID;
+
+        if (newInvoice.invoiceID <= 0 || hasInvoiceID(newInvoice.invoiceID))
+        {
+            cout << "Invalid or duplicate Invoice ID.\n";
+            return;
+        }
+
+        cout << "Enter Order ID: ";
+        cin >> newInvoice.orderID;
+
+        orderData ord{};
+        if (!orders.getOrder(newInvoice.orderID, ord))
+        {
+            cout << "Order ID does not exist.\n";
+            return;
+        }
+
+        if (hasInvoiceForOrder(newInvoice.orderID))
+        {
+            cout << "Invoice already exists for this order.\n";
+            return;
+        }
+
+        if (ord.orderStatus == "Cancelled")
+        {
+            cout << "Cannot generate invoice for a cancelled order.\n";
+            return;
+        }
+
+        int prodID = inventory.getProductID(ord.lotID);
+        if (prodID == -1)
+        {
+            cout << "Product not found for order lot.\n";
+            return;
+        }
+
+        double price = products.getProductPrice(prodID);
+        if (price <= 0)
+        {
+            cout << "Invalid product price.\n";
+            return;
+        }
+
+        newInvoice.buyerID = ord.buyerID;
+        newInvoice.subtotal = ord.quantity * price;
+        newInvoice.totalAmount = newInvoice.subtotal;
+
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        do
+        {
+            cout << "Enter Invoice Date (YYYY-MM-DD): ";
+            getline(cin, newInvoice.invoiceDate);
+        } while (isBlank(newInvoice.invoiceDate) || !isValidDate(newInvoice.invoiceDate));
+
+        newInvoice.invoiceStatus = "Unpaid";
+
+        invoice.push_back(newInvoice);
+        saveToFile();
+
+        cout << "Invoice generated successfully! Total Amount: " << newInvoice.totalAmount << '\n';
+    }
+
+    void searchInvoice() const{
+        int searchID;
+        cout << "Enter Invoice ID: ";
+        cin >> searchID;
+
+        for (const InvoiceData& inv : invoice)
+        {
+            if (inv.invoiceID == searchID)
+            {
+                cout << "\nInvoice ID: " << inv.invoiceID
+                     << "\nOrder ID: " << inv.orderID
+                     << "\nBuyer ID: " << inv.buyerID
+                     << "\nSubtotal: " << inv.subtotal
+                     << "\nTotal Amount: " << inv.totalAmount
+                     << "\nInvoice Date: " << inv.invoiceDate
+                     << "\nStatus: " << inv.invoiceStatus
+                     << '\n';
+                return;
+            }
+        }
+
+        cout << "Invoice not found.\n";
+    }
+
+    void displayInvoice() const{
+        if (invoice.empty())
+        {
+            cout << "No invoices available.\n";
+            return;
+        }
+
+        for (const InvoiceData& inv : invoice)
+        {
+            cout << "\nInvoice ID: " << inv.invoiceID
+                 << "\nOrder ID: " << inv.orderID
+                 << "\nBuyer ID: " << inv.buyerID
+                 << "\nSubtotal: " << inv.subtotal
+                 << "\nTotal Amount: " << inv.totalAmount
+                 << "\nInvoice Date: " << inv.invoiceDate
+                 << "\nStatus: " << inv.invoiceStatus
+                 << "\n-------------------------\n";
+        }
+    }
+
+    void calculateTotal() const{
+        int searchID;
+        cout << "Enter Invoice ID: ";
+        cin >> searchID;
+
+        for (const InvoiceData& inv : invoice)
+        {
+            if (inv.invoiceID == searchID)
+            {
+                cout << "\nInvoice ID: " << inv.invoiceID
+                     << "\nSubtotal: " << inv.subtotal
+                     << "\nTotal Amount: " << inv.totalAmount
+                     << "\nStatus: " << inv.invoiceStatus
+                     << '\n';
+                return;
+            }
+        }
+
+        cout << "Invoice not found.\n";
+    }
+
+    const vector<InvoiceData>& getInvoices() const
+    {
+        return invoice;
+    }
+
+    bool getInvoice(int invoiceID, InvoiceData& outInv) const
+    {
+        for (const InvoiceData& inv : invoice)
+        {
+            if (inv.invoiceID == invoiceID)
+            {
+                outInv = inv;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void updateInvoiceStatus(int invoiceID, const string& status)
+    {
+        for (InvoiceData& inv : invoice)
+        {
+            if (inv.invoiceID == invoiceID)
+            {
+                inv.invoiceStatus = status;
+                saveToFile();
+                return;
+            }
+        }
+    }
+};
+
+
+class PaymentManager {
+    vector<PaymentData> payments;
+
+    public:
+    void saveToFile(){
+        ofstream file("payments.txt");
+
+        if (!file.is_open())
+        {
+            cout << "ERROR: Could not open payments.txt\n";
+            return;
+        }
+
+        for (const PaymentData& p : payments)
+        {
+            file << p.paymentID << '\n'
+                 << p.invoiceID << '\n'
+                 << p.amountPaid << '\n'
+                 << p.paymentDate << '\n'
+                 << p.paymentMethod << '\n';
+        }
+
+        file.close();
+    }
+    
+    void loadFromFile(){
+        ifstream file("payments.txt");
+
+        if (!file.is_open())
+        {
+            cout << "No existing payments.txt found.\n";
+            return;
+        }
+
+        PaymentData p;
+
+        while (file >> p.paymentID)
+        {
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!(file >> p.invoiceID))
+                break;
+
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!(file >> p.amountPaid))
+                break;
+
+            file.ignore(numeric_limits<streamsize>::max(), '\n');
+
+            if (!getline(file, p.paymentDate))
+                break;
+
+            if (!getline(file, p.paymentMethod))
+                break;
+
+            payments.push_back(p);
+        }
+
+        file.close();
+
+        cout << "Loaded " << payments.size()
+             << " payment record(s).\n";
+    }
+
+    bool hasPaymentID(int paymentID) const
+    {
+        for (const PaymentData& p : payments)
+        {
+            if (p.paymentID == paymentID)
+                return true;
+        }
+
+        return false;
+    }
+
+    double getTotalPaidForInvoice(int invoiceID) const
+    {
+        double total = 0.0;
+        for (const PaymentData& p : payments)
+        {
+            if (p.invoiceID == invoiceID)
+            {
+                total += p.amountPaid;
+            }
+        }
+        return total;
+    }
+
+    void recordPayment(InvoiceManager& billing){
+        PaymentData p{};
+
+        cout << "Enter Payment ID: ";
+        cin >> p.paymentID;
+
+        if (p.paymentID <= 0 || hasPaymentID(p.paymentID))
+        {
+            cout << "Invalid or duplicate Payment ID.\n";
+            return;
+        }
+
+        cout << "Enter Invoice ID: ";
+        cin >> p.invoiceID;
+
+        InvoiceData inv{};
+        if (!billing.getInvoice(p.invoiceID, inv))
+        {
+            cout << "Invoice ID does not exist.\n";
+            return;
+        }
+
+        double alreadyPaid = getTotalPaidForInvoice(p.invoiceID);
+        double remainingBalance = inv.totalAmount - alreadyPaid;
+
+        if (remainingBalance <= 0)
+        {
+            cout << "Invoice is already fully paid.\n";
+            return;
+        }
+
+        cout << "Remaining Balance: " << remainingBalance << '\n';
+        cout << "Enter Amount to Pay: ";
+        cin >> p.amountPaid;
+
+        if (p.amountPaid <= 0)
+        {
+            cout << "Payment amount must be greater than zero.\n";
+            return;
+        }
+
+        if (p.amountPaid > remainingBalance)
+        {
+            cout << "Error: Payment amount exceeds remaining balance.\n";
+            return;
+        }
+
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+
+        do
+        {
+            cout << "Enter Payment Date (YYYY-MM-DD): ";
+            getline(cin, p.paymentDate);
+        } while (isBlank(p.paymentDate) || !isValidDate(p.paymentDate));
+
+        int methodChoice = 0;
+        cout << "Select Payment Method:\n";
+        cout << "1. Cash\n";
+        cout << "2. UPI\n";
+        cout << "3. Bank Transfer\n";
+        cout << "Enter choice: ";
+        cin >> methodChoice;
+
+        if (methodChoice == 1)
+        {
+            p.paymentMethod = "Cash";
+        }
+        else if (methodChoice == 2)
+        {
+            p.paymentMethod = "UPI";
+        }
+        else if (methodChoice == 3)
+        {
+            p.paymentMethod = "Bank Transfer";
+        }
+        else
+        {
+            cout << "Invalid payment method.\n";
+            return;
+        }
+
+        payments.push_back(p);
+        saveToFile();
+
+        double newTotalPaid = alreadyPaid + p.amountPaid;
+        if (newTotalPaid >= inv.totalAmount)
+        {
+            billing.updateInvoiceStatus(p.invoiceID, "Paid");
+        }
+        else
+        {
+            billing.updateInvoiceStatus(p.invoiceID, "Partially Paid");
+        }
+
+        cout << "Payment recorded successfully! Remaining Balance: " << (inv.totalAmount - newTotalPaid) << '\n';
+    }
+
+    void getBalance(InvoiceManager& billing){
+        int invID;
+        cout << "Enter Invoice ID: ";
+        cin >> invID;
+
+        InvoiceData inv{};
+        if (!billing.getInvoice(invID, inv))
+        {
+            cout << "Invoice ID does not exist.\n";
+            return;
+        }
+
+        double paid = getTotalPaidForInvoice(invID);
+        double balance = inv.totalAmount - paid;
+
+        cout << "\nInvoice ID: " << inv.invoiceID
+             << "\nTotal Amount: " << inv.totalAmount
+             << "\nAmount Paid: " << paid
+             << "\nRemaining Balance: " << balance
+             << "\nStatus: " << inv.invoiceStatus
+             << '\n';
+    }
+
+    void displayPayments() const{
+        if (payments.empty())
+        {
+            cout << "No payments available.\n";
+            return;
+        }
+
+        for (const PaymentData& p : payments)
+        {
+            cout << "\nPayment ID: " << p.paymentID
+                 << "\nInvoice ID: " << p.invoiceID
+                 << "\nAmount Paid: " << p.amountPaid
+                 << "\nPayment Date: " << p.paymentDate
+                 << "\nPayment Method: " << p.paymentMethod
+                 << "\n-------------------------\n";
+        }
+    }
+
+    void searchPayments() const{
+        int searchID;
+        cout << "Enter Payment ID: ";
+        cin >> searchID;
+
+        for (const PaymentData& p : payments)
+        {
+            if (p.paymentID == searchID)
+            {
+                cout << "\nPayment ID: " << p.paymentID
+                     << "\nInvoice ID: " << p.invoiceID
+                     << "\nAmount Paid: " << p.amountPaid
+                     << "\nPayment Date: " << p.paymentDate
+                     << "\nPayment Method: " << p.paymentMethod
+                     << '\n';
+                return;
+            }
+        }
+
+        cout << "Payment not found.\n";
+    }
+
+    const vector<PaymentData>& getPayments() const
+    {
+        return payments;
+    }
+};
+
+class ReportManager {
+    public:    
+    void stockReport(InventoryManager& inventory, ProductManager& products){
+        cout << "----------------- Stock Report ------------------\n";
+        if (inventory.inventory.empty())
+        {
+            cout << "No inventory records available.\n";
+            return;
+        }
+
+        int totalHarvested = 0;
+        int totalAvailable = 0;
+        int totalReserved = 0;
+        int totalSold = 0;
+
+        for (const Inventory& item : inventory.inventory)
+        {
+            cout << "Lot ID: " << item.lotID << '\n'
+                 << "Product ID: " << item.productID << '\n'
+                 << "Harvested: " << item.harvestedQty << '\n'
+                 << "Available: " << item.availableQty << '\n'
+                 << "Reserved: " << item.reservedQty << '\n'
+                 << "Sold: " << item.soldQty << '\n'
+                 << "---------------------------------------------------------\n";
+
+            totalHarvested += item.harvestedQty;
+            totalAvailable += item.availableQty;
+            totalReserved += item.reservedQty;
+            totalSold += item.soldQty;
+        }
+
+        cout << "Total Harvested: " << totalHarvested << '\n'
+             << "Total Available: " << totalAvailable << '\n'
+             << "Total Reserved: " << totalReserved << '\n'
+             << "Total Sold: " << totalSold << '\n';
+    }
+
+    void salesReport(OrderManager& orders, InventoryManager& inventory, ProductManager& products){
+        cout << "----------------- Sales Report ------------------\n";
+        const vector<orderData>& allOrders = orders.getOrders();
+        if (allOrders.empty())
+        {
+            cout << "No orders available.\n";
+            return;
+        }
+
+        int completedCount = 0;
+        int totalQuantitySold = 0;
+        double totalSalesRevenue = 0.0;
+
+        for (const orderData& ord : allOrders)
+        {
+            if (ord.orderStatus == "Shipped" || ord.orderStatus == "Delivered")
+            {
+                int prodID = inventory.getProductID(ord.lotID);
+                double price = products.getProductPrice(prodID);
+                double orderTotal = ord.quantity * price;
+
+                cout << "Order ID: " << ord.orderID << '\n'
+                     << "Buyer ID: " << ord.buyerID << '\n'
+                     << "Lot ID: " << ord.lotID << '\n'
+                     << "Quantity: " << ord.quantity << '\n'
+                     << "Status: " << ord.orderStatus << '\n'
+                     << "Total: " << orderTotal << '\n'
+                     << "---------------------------------------------------------\n";
+
+                completedCount++;
+                totalQuantitySold += ord.quantity;
+                totalSalesRevenue += orderTotal;
+            }
+        }
+
+        if (completedCount == 0)
+        {
+            cout << "No completed sales found.\n";
+            return;
+        }
+
+        cout << "Total Completed Sales: " << completedCount << '\n'
+             << "Total Quantity Sold: " << totalQuantitySold << '\n'
+             << "Total Sales Revenue: " << totalSalesRevenue << '\n';
+    }
+
+    void buyerOrderReport(OrderManager& orders, Buyer& buyers){
+        cout << "----------------- Buyer Order Report ------------------\n";
+        const vector<orderData>& allOrders = orders.getOrders();
+        if (allOrders.empty())
+        {
+            cout << "No orders available.\n";
+            return;
+        }
+
+        int searchBuyerID;
+        cout << "Enter Buyer ID (or 0 for all buyers): ";
+        cin >> searchBuyerID;
+
+        int matchCount = 0;
+        int totalQty = 0;
+
+        for (const orderData& ord : allOrders)
+        {
+            if (searchBuyerID == 0 || ord.buyerID == searchBuyerID)
+            {
+                cout << "Order ID: " << ord.orderID << '\n'
+                     << "Buyer ID: " << ord.buyerID << '\n'
+                     << "Lot ID: " << ord.lotID << '\n'
+                     << "Quantity: " << ord.quantity << '\n'
+                     << "Status: " << ord.orderStatus << '\n'
+                     << "---------------------------------------------------------\n";
+
+                matchCount++;
+                totalQty += ord.quantity;
+            }
+        }
+
+        if (matchCount == 0)
+        {
+            cout << "No matching orders found.\n";
+            return;
+        }
+
+        cout << "Total Orders: " << matchCount << '\n'
+             << "Total Quantity: " << totalQty << '\n';
+    }
+
+    void farmerSupplyReport(ProductManager& products, Farmer& farmers){
+        cout << "----------------- Farmer Supply Report ------------------\n";
+        const vector<productData>& allProducts = products.getProducts();
+        if (allProducts.empty())
+        {
+            cout << "No products available.\n";
+            return;
+        }
+
+        int searchFarmerID;
+        cout << "Enter Farmer ID (or 0 for all farmers): ";
+        cin >> searchFarmerID;
+
+        int matchCount = 0;
+        int totalQty = 0;
+
+        for (const productData& prod : allProducts)
+        {
+            if (searchFarmerID == 0 || prod.farmerID == searchFarmerID)
+            {
+                cout << "Product ID: " << prod.productID << '\n'
+                     << "Farmer ID: " << prod.farmerID << '\n'
+                     << "Product Name: " << prod.productname << '\n'
+                     << "Grade: " << prod.grade << '\n'
+                     << "Price: " << prod.price << '\n'
+                     << "Quantity: " << prod.quantity << '\n'
+                     << "Harvest Date: " << prod.harvestdate << '\n'
+                     << "---------------------------------------------------------\n";
+
+                matchCount++;
+                totalQty += prod.quantity;
+            }
+        }
+
+        if (matchCount == 0)
+        {
+            cout << "No products found for this farmer.\n";
+            return;
+        }
+
+        cout << "Total Products: " << matchCount << '\n'
+             << "Total Supply Quantity: " << totalQty << '\n';
+    }
+
+    void revenueReport(InvoiceManager& billing, PaymentManager& payments){
+        cout << "----------------- Revenue Report ------------------\n";
+        const vector<InvoiceData>& allInvoices = billing.getInvoices();
+        const vector<PaymentData>& allPayments = payments.getPayments();
+
+        double totalBilled = 0.0;
+        for (const InvoiceData& inv : allInvoices)
+        {
+            cout << "Invoice ID: " << inv.invoiceID << '\n'
+                 << "Order ID: " << inv.orderID << '\n'
+                 << "Buyer ID: " << inv.buyerID << '\n'
+                 << "Total Amount: " << inv.totalAmount << '\n'
+                 << "Status: " << inv.invoiceStatus << '\n'
+                 << "---------------------------------------------------------\n";
+
+            totalBilled += inv.totalAmount;
+        }
+
+        double totalReceived = 0.0;
+        for (const PaymentData& p : allPayments)
+        {
+            totalReceived += p.amountPaid;
+        }
+
+        double outstandingBalance = totalBilled - totalReceived;
+
+        cout << "Total Invoices: " << allInvoices.size() << '\n'
+             << "Total Billed Amount: " << totalBilled << '\n'
+             << "Total Money Received: " << totalReceived << '\n'
+             << "Total Outstanding Balance: " << outstandingBalance << '\n';
+    }
+
 };
 
 void farmerMenu(Farmer& f) {
@@ -1652,16 +2448,163 @@ void inventoryMenu(InventoryManager& inventory, ProductManager& products)
     } while (true);
 }
 
+void orderMenu(OrderManager& order, InventoryManager& inventory, Buyer& buyers){
+    int option;
+
+    do {
+        cout << "\n========== Order Management ==========\n";
+        cout << "1. Add an Order\n";
+        cout << "2. Search an Order\n";
+        cout << "3. Display Orders\n";
+        cout << "4. Track Order Status\n";
+        cout << "5. Main Menu\n";
+        cout << "Enter your option: ";
+        cin >> option;
+
+        switch (option) {
+            case 1:
+                order.addOrder(inventory, buyers);
+                break;
+            case 2:
+                order.searchOrder();
+                break;
+            case 3:
+                order.displayOrders();
+                break;
+            case 4:
+                order.trackOrderStatus(inventory);
+                break;
+            case 5:
+                return;
+            default:
+                cout << "Invalid option!\n";
+        }
+    } while (true);
+}
+
+void invoiceMenu(InvoiceManager& billing, OrderManager& orders, InventoryManager& inventory, ProductManager& products) {
+    int option;
+
+    do {
+        cout << "\n========== Billing Management ==========\n";
+        cout << "1. Generate Invoice\n";
+        cout << "2. Search Invoice\n";
+        cout << "3. Display Invoices\n";
+        cout << "4. Calculate Total\n";
+        cout << "5. Main Menu\n";
+        cout << "Enter your option: ";
+        cin >> option;
+
+        switch (option) {
+            case 1:
+                billing.generateInvoice(orders, inventory, products);
+                break;
+            case 2:
+                billing.searchInvoice();
+                break;
+            case 3:
+                billing.displayInvoice();
+                break;
+            case 4:
+                billing.calculateTotal();
+                break;
+            case 5:
+                return;
+            default:
+                cout << "Invalid option!\n";
+        }
+    } while (true);
+}
+
+void paymentMenu(PaymentManager& payment, InvoiceManager& billing) {
+    int option;
+
+    do {
+        cout << "\n========== Payment Management ==========\n";
+        cout << "1. Record Payment\n";
+        cout << "2. Get Balance\n";
+        cout << "3. Search Payment\n";
+        cout << "4. Display Payments\n";
+        cout << "5. Main Menu\n";
+        cout << "Enter your option: ";
+        cin >> option;
+
+        switch (option) {
+            case 1:
+                payment.recordPayment(billing);
+                break;
+            case 2:
+                payment.getBalance(billing);
+                break;
+            case 3:
+                payment.searchPayments();
+                break;
+            case 4:
+                payment.displayPayments();
+                break;
+            case 5:
+                return;
+            default:
+                cout << "Invalid option!\n";
+        }
+    } while (true);
+}
+
+void reportMenu(ReportManager& report, InventoryManager& inventory, ProductManager& products, OrderManager& orders, Buyer& buyers, Farmer& farmers, InvoiceManager& billing, PaymentManager& payments) {
+    int option;
+
+    do {
+        cout << "\n========== Report Management ==========\n";
+        cout << "1. Stock Report\n";
+        cout << "2. Sales Report\n";
+        cout << "3. Buyer Order Report\n";
+        cout << "4. Farmer Supply Report\n";
+        cout << "5. Revenue Report\n";
+        cout << "6. Main Menu\n";
+        cout << "Enter your option: ";
+        cin >> option;
+
+        switch (option) {
+            case 1:
+                report.stockReport(inventory, products);
+                break;
+            case 2:
+                report.salesReport(orders, inventory, products);
+                break;
+            case 3:
+                report.buyerOrderReport(orders, buyers);
+                break;
+            case 4:
+                report.farmerSupplyReport(products, farmers);
+                break;
+            case 5:
+                report.revenueReport(billing, payments);
+                break;
+            case 6:
+                return;
+            default:
+                cout << "Invalid option!\n";
+        }
+    } while (true);
+}
+ 
 int main() {
     Farmer f;
     Buyer b;
     ProductManager p;
-    InventoryManager inventory;
+    InventoryManager i;
+    OrderManager o;
+    InvoiceManager im;
+    PaymentManager pm;
+    ReportManager r;
 
     f.loadFromFile();
     b.loadFromFile();
     p.loadFromFile();
-    inventory.loadInventory();
+    i.loadInventory();
+    o.loadFromFile();
+    im.loadFromFile();
+    pm.loadFromFile();
 
     int choice = 0;
 
@@ -1671,7 +2614,11 @@ int main() {
         cout << "2. Buyer Management\n";
         cout << "3. Product Management\n";
         cout << "4. Inventory Management\n";
-        cout << "5. exit\n";
+        cout << "5. Order Management\n";
+        cout << "6. Billing Management\n";
+        cout << "7. Payment Management\n";
+        cout << "8. Report Management\n";
+        cout << "9. exit\n";
         cout << "Enter your choice: ";
         cin >> choice;
 
@@ -1686,9 +2633,21 @@ int main() {
                 productMenu(p, f);
                 break;
             case 4:
-                inventoryMenu(inventory, p);
+                inventoryMenu(i, p);
                 break;
             case 5:
+                orderMenu(o, i, b);
+                break;
+            case 6:
+                invoiceMenu(im, o, i, p);
+                break;
+            case 7:
+                paymentMenu(pm, im);
+                break;
+            case 8:
+                reportMenu(r, i, p, o, b, f, im, pm);
+                break;
+            case 9:
                 cout << "Exiting program...\n";
                 return 0;
             default:
