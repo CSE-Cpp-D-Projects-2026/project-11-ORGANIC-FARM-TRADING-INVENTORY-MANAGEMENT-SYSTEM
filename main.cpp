@@ -119,6 +119,10 @@ bool isValidAge(int age){
     return true;
 }
 
+bool checkFarmerExists(int ID){
+
+}
+
 class Farmer {
     vector<FarmerData> farmers;
 
@@ -209,13 +213,22 @@ public:
             getline(cin, f.village);
         } while (isBlank(f.village));
 
-        cout << "ID: ";
-        cin >> f.ID;
+        do{
+            cout << "ID: ";
+            cin >> f.ID;
+            
+            if (f.ID <= 0) {
+                cout << "Error: ID must be positive.\n";
+                continue;
+            }
 
-        if (f.ID <= 0 || f.age <= 0) {
-            cout << "Error: Invalid or empty fields.\n";
-            return;
-        }
+            if (checkFarmerExists(f.ID)){
+                cout << "Error: Farmer already exists\n";
+                continue;
+            }
+
+            break;
+        }while (true);
 
         farmers.push_back(f);
         saveToFile();
