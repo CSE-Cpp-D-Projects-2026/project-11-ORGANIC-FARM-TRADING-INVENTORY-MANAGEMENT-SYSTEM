@@ -681,8 +681,24 @@ public:
         cout << "Enter product details:" << endl;
         productData p;
 
-        cout << "Product ID: ";
-        cin >> p.productID;
+        do{
+            cout << "Product ID: ";
+            cin >> p.productID;
+
+            if (p.productID <= 0)
+            {
+                cout << "Error: Product ID must be positive.\n";
+                continue;
+            }
+
+            if (hasProductID(p.productID))
+            {
+                cout << "Error: Product ID already exists.\n";
+                continue;
+            }
+
+            break;
+        } while (true);
 
         cout << "Farmer ID: ";
         cin >> p.farmerID;
