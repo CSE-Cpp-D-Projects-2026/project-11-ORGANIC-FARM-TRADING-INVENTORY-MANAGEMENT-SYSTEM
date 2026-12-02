@@ -1133,6 +1133,31 @@ public:
         cout << "Products sorted successfully!\n";
         displayproduct();
     }
+
+    void searchproduct() const
+    {
+        int searchID;
+        cout << "Enter the product ID which should be searched : ";
+        cin >> searchID;
+
+        for (const productData& current : products)
+        {
+            if (current.productID == searchID)
+            {
+                cout << "Product found!\n";
+                cout << "Product ID : " << current.productID << endl;
+                cout << "Farmer ID : " << current.farmerID << endl;
+                cout << "Product Name : " << current.productname << endl;
+                cout << "Product Grade : " << current.grade << endl;
+                cout << "Product Price : " << current.price << endl;
+                cout << "Product Harvest Date : " << current.harvestdate << endl;
+                cout << "Product Quantity : " << current.quantity << endl;
+                return;
+            }
+        }
+
+        cout << "Product with ID " << searchID << " not found.\n";
+    }
 };
 
 class InventoryManager{
@@ -2989,7 +3014,8 @@ void productMenu(ProductManager& p, Farmer& f) {
         cout << "2. Display Products\n";
         cout << "3. Modify a Product\n";
         cout << "4. Sort Products\n";
-        cout << "5. Main Menu\n";
+        cout << "5. Search a Product\n";
+        cout << "6. Main Menu\n";
         cout << "Enter your option: ";
 
         try {
@@ -3009,6 +3035,9 @@ void productMenu(ProductManager& p, Farmer& f) {
                     p.sortproduct();
                     break;
                 case 5:
+                    p.searchproduct();
+                    break;
+                case 6:
                     return;
                 default:
                     cout << "Invalid option!\n";

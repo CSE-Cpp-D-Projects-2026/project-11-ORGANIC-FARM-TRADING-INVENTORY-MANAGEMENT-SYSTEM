@@ -6,3 +6,10 @@ inventory.txt
 orders.txt
 invoices.txt
 payments.txt
+buyers.dat
+farmers.dat
+products.dat
+inventory.dat
+orders.dat
+invoices.dat
+payments.dat
