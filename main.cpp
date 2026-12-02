@@ -4,6 +4,7 @@
 #include <string>
 #include <limits>
 #include <filesystem>
+#include <stdexcept>
 using namespace std;
 
 struct FarmerData {
@@ -92,6 +93,21 @@ bool readString(ifstream& file, string& str) {
         }
     }
     return true;
+}
+
+int readMenuOption() {
+    int option;
+    if (!(cin >> option)) {
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        throw invalid_argument("Invalid input! Please enter a number.");
+    }
+    int nextChar = cin.peek();
+    if (nextChar != '\n' && nextChar != EOF && nextChar != ' ' && nextChar != '\t' && nextChar != '\r') {
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        throw invalid_argument("Invalid input! Please enter a number.");
+    }
+    return option;
 }
 
 bool isBlank(const string& str){
@@ -2890,28 +2906,33 @@ void farmerMenu(Farmer& f) {
         cout << "5. check farmer details\n";
         cout << "6. Main Menu\n";
         cout << "Enter your option: ";
-        cin >> option;
 
-        switch (option) {
-            case 1:
-                f.addfarmer();
-                break;
-            case 2:
-                f.searchFarmer();
-                break;
-            case 3:
-                f.modifyFarmer();
-                break;
-            case 4:
-                f.displayFarmer();
-                break;
-            case 5:
-                f.checkFarmerDetails();
-                break;
-            case 6:
-                return;
-            default:
-                cout << "Invalid option!\n";
+        try {
+            option = readMenuOption();
+
+            switch (option) {
+                case 1:
+                    f.addfarmer();
+                    break;
+                case 2:
+                    f.searchFarmer();
+                    break;
+                case 3:
+                    f.modifyFarmer();
+                    break;
+                case 4:
+                    f.displayFarmer();
+                    break;
+                case 5:
+                    f.checkFarmerDetails();
+                    break;
+                case 6:
+                    return;
+                default:
+                    cout << "Invalid option!\n";
+            }
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
         }
     } while (true);
 }
@@ -2928,28 +2949,33 @@ void buyerMenu(Buyer& b) {
         cout << "5. check buyer details\n";
         cout << "6. Main Menu\n";
         cout << "Enter your option: ";
-        cin >> option;
 
-        switch (option) {
-            case 1:
-                b.addbuyer();
-                break;
-            case 2:
-                b.searchbuyer();
-                break;
-            case 3:
-                b.modifybuyer();
-                break;
-            case 4:
-                b.displayBuyer();
-                break;
-            case 5:
-                b.checkBuyerDetails();
-                break;
-            case 6:
-                return;
-            default:
-                cout << "Invalid option!\n";
+        try {
+            option = readMenuOption();
+
+            switch (option) {
+                case 1:
+                    b.addbuyer();
+                    break;
+                case 2:
+                    b.searchbuyer();
+                    break;
+                case 3:
+                    b.modifybuyer();
+                    break;
+                case 4:
+                    b.displayBuyer();
+                    break;
+                case 5:
+                    b.checkBuyerDetails();
+                    break;
+                case 6:
+                    return;
+                default:
+                    cout << "Invalid option!\n";
+            }
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
         }
     } while (true);
 }
@@ -2965,25 +2991,30 @@ void productMenu(ProductManager& p, Farmer& f) {
         cout << "4. Sort Products\n";
         cout << "5. Main Menu\n";
         cout << "Enter your option: ";
-        cin >> option;
 
-        switch (option) {
-            case 1:
-                p.addproduct(f);
-                break;
-            case 2:
-                p.displayproduct();
-                break;
-            case 3:
-                p.modifyproduct();
-                break;
-            case 4:
-                p.sortproduct();
-                break;
-            case 5:
-                return;
-            default:
-                cout << "Invalid option!\n";
+        try {
+            option = readMenuOption();
+
+            switch (option) {
+                case 1:
+                    p.addproduct(f);
+                    break;
+                case 2:
+                    p.displayproduct();
+                    break;
+                case 3:
+                    p.modifyproduct();
+                    break;
+                case 4:
+                    p.sortproduct();
+                    break;
+                case 5:
+                    return;
+                default:
+                    cout << "Invalid option!\n";
+            }
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
         }
     } while (true);
 }
@@ -3003,39 +3034,45 @@ void inventoryMenu(InventoryManager& inventory, ProductManager& products) {
         cout << "9. Low-stock report\n";
         cout << "10. Main menu\n";
         cout << "Enter your option: ";
-        cin >> option;
-        switch (option) {
-            case 1: 
-                inventory.addLot(products);
-                break;
-            case 2: 
-                inventory.search(); 
-                break;
-            case 3: 
-                inventory.modifyInventory(); 
-                break;
-            case 4: 
-                inventory.displayInventory(); 
-                break;
-            case 5: 
-                inventory.checkAvailability(); 
-                break;
-            case 6: 
-                inventory.reserveQuantity(); 
-                break;
-            case 7: 
-                inventory.releaseStock(); 
-                break;
-            case 8: 
-                inventory.sellStock(); 
-                break;
-            case 9: 
-                inventory.lowStockReport(); 
-                break;
-            case 10: 
-                return;
-            default: 
-                cout << "Invalid option!\n";
+
+        try {
+            option = readMenuOption();
+
+            switch (option) {
+                case 1:
+                    inventory.addLot(products);
+                    break;
+                case 2:
+                    inventory.search();
+                    break;
+                case 3:
+                    inventory.modifyInventory();
+                    break;
+                case 4:
+                    inventory.displayInventory();
+                    break;
+                case 5:
+                    inventory.checkAvailability();
+                    break;
+                case 6:
+                    inventory.reserveQuantity();
+                    break;
+                case 7:
+                    inventory.releaseStock();
+                    break;
+                case 8:
+                    inventory.sellStock();
+                    break;
+                case 9:
+                    inventory.lowStockReport();
+                    break;
+                case 10:
+                    return;
+                default:
+                    cout << "Invalid option!\n";
+            }
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
         }
     } while (true);
 }
@@ -3051,25 +3088,30 @@ void orderMenu(OrderManager& order, InventoryManager& inventory, Buyer& buyers){
         cout << "4. Track Order Status\n";
         cout << "5. Main Menu\n";
         cout << "Enter your option: ";
-        cin >> option;
 
-        switch (option) {
-            case 1:
-                order.addOrder(inventory, buyers);
-                break;
-            case 2:
-                order.searchOrder();
-                break;
-            case 3:
-                order.displayOrders();
-                break;
-            case 4:
-                order.trackOrderStatus(inventory);
-                break;
-            case 5:
-                return;
-            default:
-                cout << "Invalid option!\n";
+        try {
+            option = readMenuOption();
+
+            switch (option) {
+                case 1:
+                    order.addOrder(inventory, buyers);
+                    break;
+                case 2:
+                    order.searchOrder();
+                    break;
+                case 3:
+                    order.displayOrders();
+                    break;
+                case 4:
+                    order.trackOrderStatus(inventory);
+                    break;
+                case 5:
+                    return;
+                default:
+                    cout << "Invalid option!\n";
+            }
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
         }
     } while (true);
 }
@@ -3082,28 +3124,33 @@ void invoiceMenu(InvoiceManager& billing, OrderManager& orders, InventoryManager
         cout << "1. Generate Invoice\n";
         cout << "2. Search Invoice\n";
         cout << "3. Display Invoices\n";
-        cout << "4. Calculate Total\n"; 
+        cout << "4. Calculate Total\n";
         cout << "5. Main Menu\n";
         cout << "Enter your option: ";
-        cin >> option;
 
-        switch (option) {
-            case 1:
-                billing.generateInvoice(orders, inventory, products);
-                break;
-            case 2:
-                billing.searchInvoice();
-                break;
-            case 3:
-                billing.displayInvoice();
-                break;
-            case 4:
-                billing.calculateTotal();
-                break;
-            case 5:
-                return;
-            default:
-                cout << "Invalid option!\n";
+        try {
+            option = readMenuOption();
+
+            switch (option) {
+                case 1:
+                    billing.generateInvoice(orders, inventory, products);
+                    break;
+                case 2:
+                    billing.searchInvoice();
+                    break;
+                case 3:
+                    billing.displayInvoice();
+                    break;
+                case 4:
+                    billing.calculateTotal();
+                    break;
+                case 5:
+                    return;
+                default:
+                    cout << "Invalid option!\n";
+            }
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
         }
     } while (true);
 }
@@ -3119,25 +3166,30 @@ void paymentMenu(PaymentManager& payment, InvoiceManager& billing) {
         cout << "4. Display Payments\n";
         cout << "5. Main Menu\n";
         cout << "Enter your option: ";
-        cin >> option;
 
-        switch (option) {
-            case 1:
-                payment.recordPayment(billing);
-                break;
-            case 2:
-                payment.getBalance(billing);
-                break;
-            case 3:
-                payment.searchPayments();
-                break;
-            case 4:
-                payment.displayPayments();
-                break;
-            case 5:
-                return;
-            default:
-                cout << "Invalid option!\n";
+        try {
+            option = readMenuOption();
+
+            switch (option) {
+                case 1:
+                    payment.recordPayment(billing);
+                    break;
+                case 2:
+                    payment.getBalance(billing);
+                    break;
+                case 3:
+                    payment.searchPayments();
+                    break;
+                case 4:
+                    payment.displayPayments();
+                    break;
+                case 5:
+                    return;
+                default:
+                    cout << "Invalid option!\n";
+            }
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
         }
     } while (true);
 }
@@ -3154,28 +3206,33 @@ void reportMenu(ReportManager& report, InventoryManager& inventory, ProductManag
         cout << "5. Revenue Report\n";
         cout << "6. Main Menu\n";
         cout << "Enter your option: ";
-        cin >> option;
 
-        switch (option) {
-            case 1:
-                report.stockReport(inventory, products);
-                break;
-            case 2:
-                report.salesReport(orders, inventory, products);
-                break;
-            case 3:
-                report.buyerOrderReport(orders, buyers);
-                break;
-            case 4:
-                report.farmerSupplyReport(products, farmers);
-                break;
-            case 5:
-                report.revenueReport(billing, payments);
-                break;
-            case 6:
-                return;
-            default:
-                cout << "Invalid option!\n";
+        try {
+            option = readMenuOption();
+
+            switch (option) {
+                case 1:
+                    report.stockReport(inventory, products);
+                    break;
+                case 2:
+                    report.salesReport(orders, inventory, products);
+                    break;
+                case 3:
+                    report.buyerOrderReport(orders, buyers);
+                    break;
+                case 4:
+                    report.farmerSupplyReport(products, farmers);
+                    break;
+                case 5:
+                    report.revenueReport(billing, payments);
+                    break;
+                case 6:
+                    return;
+                default:
+                    cout << "Invalid option!\n";
+            }
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
         }
     } while (true);
 }
@@ -3247,38 +3304,43 @@ int main() {
         cout << "8. Report Management\n";
         cout << "9. exit\n";
         cout << "Enter your choice: ";
-        cin >> choice;
 
-        switch (choice) {
-            case 1:
-                farmerMenu(f);
-                break;
-            case 2:
-                buyerMenu(b);
-                break;
-            case 3:
-                productMenu(p, f);
-                break;
-            case 4:
-                inventoryMenu(i, p);
-                break;
-            case 5:
-                orderMenu(o, i, b);
-                break;
-            case 6:
-                invoiceMenu(im, o, i, p);
-                break;
-            case 7:
-                paymentMenu(pm, im);
-                break;
-            case 8:
-                reportMenu(r, i, p, o, b, f, im, pm);
-                break;
-            case 9:
-                cout << "Exiting program...\n";
-                return 0;
-            default:
-                cout << "Invalid choice!\n";
+        try {
+            choice = readMenuOption();
+
+            switch (choice) {
+                case 1:
+                    farmerMenu(f);
+                    break;
+                case 2:
+                    buyerMenu(b);
+                    break;
+                case 3:
+                    productMenu(p, f);
+                    break;
+                case 4:
+                    inventoryMenu(i, p);
+                    break;
+                case 5:
+                    orderMenu(o, i, b);
+                    break;
+                case 6:
+                    invoiceMenu(im, o, i, p);
+                    break;
+                case 7:
+                    paymentMenu(pm, im);
+                    break;
+                case 8:
+                    reportMenu(r, i, p, o, b, f, im, pm);
+                    break;
+                case 9:
+                    cout << "Exiting program...\n";
+                    return 0;
+                default:
+                    cout << "Invalid choice!\n";
+            }
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
         }
     } while (true);
 }
