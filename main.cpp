@@ -51,8 +51,7 @@ struct orderData{
     string orderStatus;
 };
 
-struct InvoiceData
-{
+struct InvoiceData{
     int invoiceID;
     int orderID;
     int buyerID;
@@ -62,14 +61,38 @@ struct InvoiceData
     string invoiceStatus;  // Unpaid, Partially Paid, Paid
 };
 
-struct PaymentData
-{
+struct PaymentData{
     int paymentID;
     int invoiceID;
     double amountPaid;
     string paymentDate;
     string paymentMethod;  // Cash, UPI, Bank Transfer
 };
+
+void writeString(ofstream& file, const string& str) {
+    size_t len = str.size();
+    file.write(reinterpret_cast<const char*>(&len), sizeof(len));
+    if (len > 0) {
+        file.write(str.data(), len);
+    }
+}
+
+bool readString(ifstream& file, string& str) {
+    size_t len = 0;
+    if (!file.read(reinterpret_cast<char*>(&len), sizeof(len))) {
+        return false;
+    }
+    if (len > 1000000) {
+        return false;
+    }
+    str.resize(len);
+    if (len > 0) {
+        if (!file.read(&str[0], len)) {
+            return false;
+        }
+    }
+    return true;
+}
 
 bool isBlank(const string& str){
     if(str.empty()){
@@ -154,10 +177,6 @@ public:
 
         FarmerData farmer;
         while (file >> farmer.ID) {
-            do{
-                if (!(file >> farmer.ID)) break;
-            } while(! validateFarmerReference(farmer.ID)); 
-
             file.ignore(numeric_limits<streamsize>::max(), '\n');
 
             if (!getline(file, farmer.name)) break;
@@ -169,11 +188,77 @@ public:
             if (!getline(file, farmer.phone)) break;
             if (!getline(file, farmer.village)) break;
 
-            farmers.push_back(farmer);
+            if (!checkFarmerExists(farmer.ID)) {
+                farmers.push_back(farmer);
+            }
         }
 
         file.close();
         cout << "Loaded " << farmers.size() << " farmer record(s) from farmers.txt\n";
+    }
+
+    void saveBinary() {
+        ofstream file("farmers.dat", ios::binary);
+
+        if (!file.is_open()) {
+            cout << "ERROR: Could not open farmers.dat\n";
+            return;
+        }
+
+        size_t count = farmers.size();
+        file.write(reinterpret_cast<const char*>(&count), sizeof(count));
+
+        for (const FarmerData& farmer : farmers) {
+            file.write(reinterpret_cast<const char*>(&farmer.ID), sizeof(farmer.ID));
+            writeString(file, farmer.name);
+            file.write(reinterpret_cast<const char*>(&farmer.age), sizeof(farmer.age));
+            writeString(file, farmer.addressof);
+            writeString(file, farmer.phone);
+            writeString(file, farmer.village);
+        }
+
+        file.close();
+    }
+
+    bool loadBinary() {
+        ifstream file("farmers.dat", ios::binary);
+
+        if (!file.is_open()) {
+            return false;
+        }
+
+        size_t count = 0;
+        if (!file.read(reinterpret_cast<char*>(&count), sizeof(count)) || count > 100000) {
+            file.close();
+            return false;
+        }
+
+        vector<FarmerData> loaded;
+        for (size_t i = 0; i < count; i++) {
+            FarmerData farmer{};
+            if (!file.read(reinterpret_cast<char*>(&farmer.ID), sizeof(farmer.ID))) return false;
+            if (!readString(file, farmer.name)) return false;
+            if (!file.read(reinterpret_cast<char*>(&farmer.age), sizeof(farmer.age))) return false;
+            if (!readString(file, farmer.addressof)) return false;
+            if (!readString(file, farmer.phone)) return false;
+            if (!readString(file, farmer.village)) return false;
+
+            bool duplicate = false;
+            for (const FarmerData& existing : loaded) {
+                if (existing.ID == farmer.ID) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                loaded.push_back(farmer);
+            }
+        }
+
+        farmers = loaded;
+        file.close();
+        cout << "Loaded " << farmers.size() << " farmer record(s) from farmers.dat\n";
+        return true;
     }
 
     void addfarmer() {
@@ -228,6 +313,7 @@ public:
 
         farmers.push_back(f);
         saveToFile();
+        saveBinary();
         cout << "Farmer added successfully!\n";
     }
 
@@ -287,6 +373,7 @@ public:
                 } while (isBlank(current.village));
 
                 saveToFile();
+                saveBinary();
                 cout << "Farmer details updated!\n";
                 return;
             }
@@ -395,11 +482,77 @@ public:
             if (!getline(file, buyer.phone)) break;
             if (!getline(file, buyer.buyertype)) break;
 
-            buyers.push_back(buyer);
+            if (!checkBuyerExists(buyer.ID)) {
+                buyers.push_back(buyer);
+            }
         }
 
         file.close();
         cout << "Loaded " << buyers.size() << " buyer record(s) from buyers.txt\n";
+    }
+
+    void saveBinary() {
+        ofstream file("buyers.dat", ios::binary);
+
+        if (!file.is_open()) {
+            cout << "ERROR: Could not open buyers.dat\n";
+            return;
+        }
+
+        size_t count = buyers.size();
+        file.write(reinterpret_cast<const char*>(&count), sizeof(count));
+
+        for (const BuyerData& buyer : buyers) {
+            file.write(reinterpret_cast<const char*>(&buyer.ID), sizeof(buyer.ID));
+            writeString(file, buyer.name);
+            file.write(reinterpret_cast<const char*>(&buyer.age), sizeof(buyer.age));
+            writeString(file, buyer.addressof);
+            writeString(file, buyer.phone);
+            writeString(file, buyer.buyertype);
+        }
+
+        file.close();
+    }
+
+    bool loadBinary() {
+        ifstream file("buyers.dat", ios::binary);
+
+        if (!file.is_open()) {
+            return false;
+        }
+
+        size_t count = 0;
+        if (!file.read(reinterpret_cast<char*>(&count), sizeof(count)) || count > 100000) {
+            file.close();
+            return false;
+        }
+
+        vector<BuyerData> loaded;
+        for (size_t i = 0; i < count; i++) {
+            BuyerData buyer{};
+            if (!file.read(reinterpret_cast<char*>(&buyer.ID), sizeof(buyer.ID))) return false;
+            if (!readString(file, buyer.name)) return false;
+            if (!file.read(reinterpret_cast<char*>(&buyer.age), sizeof(buyer.age))) return false;
+            if (!readString(file, buyer.addressof)) return false;
+            if (!readString(file, buyer.phone)) return false;
+            if (!readString(file, buyer.buyertype)) return false;
+
+            bool duplicate = false;
+            for (const BuyerData& existing : loaded) {
+                if (existing.ID == buyer.ID) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                loaded.push_back(buyer);
+            }
+        }
+
+        buyers = loaded;
+        file.close();
+        cout << "Loaded " << buyers.size() << " buyer record(s) from buyers.dat\n";
+        return true;
     }
 
     void addbuyer() {
@@ -455,6 +608,7 @@ public:
 
         buyers.push_back(b);
         saveToFile();
+        saveBinary();
         cout << "Buyer added successfully!\n";
     }
 
@@ -514,6 +668,7 @@ public:
                 } while (isBlank(current.buyertype));
 
                 saveToFile();
+                saveBinary();
                 cout << "Buyer details updated!\n";
                 return;
             }
@@ -630,11 +785,79 @@ public:
             if (!(file >> product.quantity)) break;
             file.ignore(numeric_limits<streamsize>::max(), '\n');
 
-            products.push_back(product);            
+            if (!hasProductID(product.productID)) {
+                products.push_back(product);
+            }
         }
 
         file.close();
         cout << "Loaded " << products.size() << " product record(s) from products.txt\n";
+    }
+
+    void saveBinary() {
+        ofstream file("products.dat", ios::binary);
+
+        if (!file.is_open()) {
+            cout << "ERROR: Could not open products.dat\n";
+            return;
+        }
+
+        size_t count = products.size();
+        file.write(reinterpret_cast<const char*>(&count), sizeof(count));
+
+        for (const productData& product : products) {
+            file.write(reinterpret_cast<const char*>(&product.productID), sizeof(product.productID));
+            file.write(reinterpret_cast<const char*>(&product.farmerID), sizeof(product.farmerID));
+            writeString(file, product.productname);
+            file.write(reinterpret_cast<const char*>(&product.grade), sizeof(product.grade));
+            file.write(reinterpret_cast<const char*>(&product.price), sizeof(product.price));
+            writeString(file, product.harvestdate);
+            file.write(reinterpret_cast<const char*>(&product.quantity), sizeof(product.quantity));
+        }
+
+        file.close();
+    }
+
+    bool loadBinary() {
+        ifstream file("products.dat", ios::binary);
+
+        if (!file.is_open()) {
+            return false;
+        }
+
+        size_t count = 0;
+        if (!file.read(reinterpret_cast<char*>(&count), sizeof(count)) || count > 100000) {
+            file.close();
+            return false;
+        }
+
+        vector<productData> loaded;
+        for (size_t i = 0; i < count; i++) {
+            productData product{};
+            if (!file.read(reinterpret_cast<char*>(&product.productID), sizeof(product.productID))) return false;
+            if (!file.read(reinterpret_cast<char*>(&product.farmerID), sizeof(product.farmerID))) return false;
+            if (!readString(file, product.productname)) return false;
+            if (!file.read(reinterpret_cast<char*>(&product.grade), sizeof(product.grade))) return false;
+            if (!file.read(reinterpret_cast<char*>(&product.price), sizeof(product.price))) return false;
+            if (!readString(file, product.harvestdate)) return false;
+            if (!file.read(reinterpret_cast<char*>(&product.quantity), sizeof(product.quantity))) return false;
+
+            bool duplicate = false;
+            for (const productData& existing : loaded) {
+                if (existing.productID == product.productID) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                loaded.push_back(product);
+            }
+        }
+
+        products = loaded;
+        file.close();
+        cout << "Loaded " << products.size() << " product record(s) from products.dat\n";
+        return true;
     }
 
     bool validateFarmerReference(Farmer& f, int farmerID)
@@ -752,6 +975,7 @@ public:
         products.push_back(p);
 
         saveToFile();
+        saveBinary();
         cout << "Product added successfully!\n";
     }
 
@@ -827,6 +1051,7 @@ public:
                 } while(!validateQuantity(products[i].quantity));
 
                 saveToFile();
+                saveBinary();
                 cout << "Product updated successfully!\n";
                 return;
             }
@@ -888,6 +1113,7 @@ public:
             }
         }
         saveToFile();
+        saveBinary();
         cout << "Products sorted successfully!\n";
         displayproduct();
     }
@@ -930,13 +1156,87 @@ class InventoryManager{
             Inventory temp{};
             while ( fin >> temp.lotID >> temp.productID >> temp.harvestedQty >> temp.availableQty >> temp.reservedQty >> temp.soldQty )
             {
-                inventory.push_back(temp);
+                if (!hasLot(temp.lotID))
+                {
+                    inventory.push_back(temp);
+                }
             }
 
             fin.close();
+        }
 
+        void saveBinary()
+        {
+            ofstream file("inventory.dat", ios::binary);
 
+            if (!file.is_open())
+            {
+                cout << "ERROR: Could not open inventory.dat\n";
+                return;
+            }
 
+            size_t count = inventory.size();
+            file.write(reinterpret_cast<const char*>(&count), sizeof(count));
+
+            for (const Inventory& inv : inventory)
+            {
+                file.write(reinterpret_cast<const char*>(&inv.lotID), sizeof(inv.lotID));
+                file.write(reinterpret_cast<const char*>(&inv.productID), sizeof(inv.productID));
+                file.write(reinterpret_cast<const char*>(&inv.harvestedQty), sizeof(inv.harvestedQty));
+                file.write(reinterpret_cast<const char*>(&inv.availableQty), sizeof(inv.availableQty));
+                file.write(reinterpret_cast<const char*>(&inv.reservedQty), sizeof(inv.reservedQty));
+                file.write(reinterpret_cast<const char*>(&inv.soldQty), sizeof(inv.soldQty));
+            }
+
+            file.close();
+        }
+
+        bool loadBinary()
+        {
+            ifstream file("inventory.dat", ios::binary);
+
+            if (!file.is_open())
+            {
+                return false;
+            }
+
+            size_t count = 0;
+            if (!file.read(reinterpret_cast<char*>(&count), sizeof(count)) || count > 100000)
+            {
+                file.close();
+                return false;
+            }
+
+            vector<Inventory> loaded;
+            for (size_t i = 0; i < count; i++)
+            {
+                Inventory inv{};
+                if (!file.read(reinterpret_cast<char*>(&inv.lotID), sizeof(inv.lotID))) return false;
+                if (!file.read(reinterpret_cast<char*>(&inv.productID), sizeof(inv.productID))) return false;
+                if (!file.read(reinterpret_cast<char*>(&inv.harvestedQty), sizeof(inv.harvestedQty))) return false;
+                if (!file.read(reinterpret_cast<char*>(&inv.availableQty), sizeof(inv.availableQty))) return false;
+                if (!file.read(reinterpret_cast<char*>(&inv.reservedQty), sizeof(inv.reservedQty))) return false;
+                if (!file.read(reinterpret_cast<char*>(&inv.soldQty), sizeof(inv.soldQty))) return false;
+
+                bool duplicate = false;
+                for (const Inventory& existing : loaded)
+                {
+                    if (existing.lotID == inv.lotID)
+                    {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (!duplicate)
+                {
+                    loaded.push_back(inv);
+                }
+            }
+
+            inventory = loaded;
+            file.close();
+            cout << "Loaded " << inventory.size() << " inventory record(s) from inventory.dat\n";
+            return true;
         }
         
         void addLot(ProductManager& products)
@@ -973,6 +1273,7 @@ class InventoryManager{
             inv.soldQty = 0;
             inventory.push_back(inv);
             saveInventory();
+            saveBinary();
             cout << "Lot added successfully!\n";
         }
 
@@ -1020,6 +1321,7 @@ class InventoryManager{
                     }
                     inventory[i].availableQty = inventory[i].harvestedQty - inventory[i].reservedQty - inventory[i].soldQty ;
                     saveInventory() ;
+                    saveBinary() ;
                     cout<<" Inventory updated successfully !"<<endl ;
                     return ;
                 }
@@ -1083,6 +1385,7 @@ class InventoryManager{
                         inventory[i].reservedQty += requiredQty ;
                         inventory[i].availableQty -= requiredQty ;
                         saveInventory() ;
+                        saveBinary() ;
                         cout<<" Required quantity is reserved successfully !"<<endl ;
                     }
                     else
@@ -1118,6 +1421,7 @@ class InventoryManager{
                         inventory[i].reservedQty -= requiredQty ;
                         inventory[i].availableQty += requiredQty ;
                         saveInventory() ;
+                        saveBinary() ;
                         cout<<" Required quantity is released successfully !"<<endl ;
                     }
                     else
@@ -1151,6 +1455,7 @@ class InventoryManager{
                         inventory[i].reservedQty -= requiredQty ;
                         inventory[i].soldQty += requiredQty ;
                         saveInventory() ;
+                        saveBinary() ;
                         cout<<" Required quantity is sold successfully !"<<endl ;
                     }
                     else
@@ -1221,6 +1526,7 @@ class InventoryManager{
                     item.availableQty -= quantity;
                     item.reservedQty += quantity;
                     saveInventory();
+                    saveBinary();
                     return true;
                 }
             }
@@ -1243,6 +1549,7 @@ class InventoryManager{
                     item.reservedQty -= quantity;
                     item.availableQty += quantity;
                     saveInventory();
+                    saveBinary();
                     return true;
                 }
             }
@@ -1265,6 +1572,7 @@ class InventoryManager{
                     item.reservedQty -= quantity;
                     item.soldQty += quantity;
                     saveInventory();
+                    saveBinary();
                     return true;
                 }
             }
@@ -1344,13 +1652,88 @@ public:
             if (!getline(file, order.orderStatus))
                 break;
 
-            orders.push_back(order);
+            if (!hasOrderID(order.orderID))
+            {
+                orders.push_back(order);
+            }
         }
 
         file.close();
 
         cout << "Loaded " << orders.size()
              << " order record(s).\n";
+    }
+
+    void saveBinary()
+    {
+        ofstream file("orders.dat", ios::binary);
+
+        if (!file.is_open())
+        {
+            cout << "ERROR: Could not open orders.dat\n";
+            return;
+        }
+
+        size_t count = orders.size();
+        file.write(reinterpret_cast<const char*>(&count), sizeof(count));
+
+        for (const orderData& order : orders)
+        {
+            file.write(reinterpret_cast<const char*>(&order.orderID), sizeof(order.orderID));
+            file.write(reinterpret_cast<const char*>(&order.buyerID), sizeof(order.buyerID));
+            file.write(reinterpret_cast<const char*>(&order.lotID), sizeof(order.lotID));
+            file.write(reinterpret_cast<const char*>(&order.quantity), sizeof(order.quantity));
+            writeString(file, order.orderStatus);
+        }
+
+        file.close();
+    }
+
+    bool loadBinary()
+    {
+        ifstream file("orders.dat", ios::binary);
+
+        if (!file.is_open())
+        {
+            return false;
+        }
+
+        size_t count = 0;
+        if (!file.read(reinterpret_cast<char*>(&count), sizeof(count)) || count > 100000)
+        {
+            file.close();
+            return false;
+        }
+
+        vector<orderData> loaded;
+        for (size_t i = 0; i < count; i++)
+        {
+            orderData order{};
+            if (!file.read(reinterpret_cast<char*>(&order.orderID), sizeof(order.orderID))) return false;
+            if (!file.read(reinterpret_cast<char*>(&order.buyerID), sizeof(order.buyerID))) return false;
+            if (!file.read(reinterpret_cast<char*>(&order.lotID), sizeof(order.lotID))) return false;
+            if (!file.read(reinterpret_cast<char*>(&order.quantity), sizeof(order.quantity))) return false;
+            if (!readString(file, order.orderStatus)) return false;
+
+            bool duplicate = false;
+            for (const orderData& existing : loaded)
+            {
+                if (existing.orderID == order.orderID)
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate)
+            {
+                loaded.push_back(order);
+            }
+        }
+
+        orders = loaded;
+        file.close();
+        cout << "Loaded " << orders.size() << " order record(s) from orders.dat\n";
+        return true;
     }
 
     bool hasOrderID(int orderID) const
@@ -1432,6 +1815,7 @@ public:
 
         orders.push_back(newOrder);
         saveToFile();
+        saveBinary();
 
         cout << "Order placed successfully. Status: Pending\n";
     }
@@ -1585,6 +1969,7 @@ public:
 
             order.orderStatus = newStatus;
             saveToFile();
+            saveBinary();
 
             cout << "Order status updated to "
                  << order.orderStatus << ".\n";
@@ -1682,13 +2067,92 @@ class InvoiceManager {
             if (!getline(file, inv.invoiceStatus))
                 break;
 
-            invoice.push_back(inv);
+            if (!hasInvoiceID(inv.invoiceID))
+            {
+                invoice.push_back(inv);
+            }
         }
 
         file.close();
 
         cout << "Loaded " << invoice.size()
              << " invoice record(s).\n";
+    }
+
+    void saveBinary()
+    {
+        ofstream file("invoices.dat", ios::binary);
+
+        if (!file.is_open())
+        {
+            cout << "ERROR: Could not open invoices.dat\n";
+            return;
+        }
+
+        size_t count = invoice.size();
+        file.write(reinterpret_cast<const char*>(&count), sizeof(count));
+
+        for (const InvoiceData& inv : invoice)
+        {
+            file.write(reinterpret_cast<const char*>(&inv.invoiceID), sizeof(inv.invoiceID));
+            file.write(reinterpret_cast<const char*>(&inv.orderID), sizeof(inv.orderID));
+            file.write(reinterpret_cast<const char*>(&inv.buyerID), sizeof(inv.buyerID));
+            file.write(reinterpret_cast<const char*>(&inv.subtotal), sizeof(inv.subtotal));
+            file.write(reinterpret_cast<const char*>(&inv.totalAmount), sizeof(inv.totalAmount));
+            writeString(file, inv.invoiceDate);
+            writeString(file, inv.invoiceStatus);
+        }
+
+        file.close();
+    }
+
+    bool loadBinary()
+    {
+        ifstream file("invoices.dat", ios::binary);
+
+        if (!file.is_open())
+        {
+            return false;
+        }
+
+        size_t count = 0;
+        if (!file.read(reinterpret_cast<char*>(&count), sizeof(count)) || count > 100000)
+        {
+            file.close();
+            return false;
+        }
+
+        vector<InvoiceData> loaded;
+        for (size_t i = 0; i < count; i++)
+        {
+            InvoiceData inv{};
+            if (!file.read(reinterpret_cast<char*>(&inv.invoiceID), sizeof(inv.invoiceID))) return false;
+            if (!file.read(reinterpret_cast<char*>(&inv.orderID), sizeof(inv.orderID))) return false;
+            if (!file.read(reinterpret_cast<char*>(&inv.buyerID), sizeof(inv.buyerID))) return false;
+            if (!file.read(reinterpret_cast<char*>(&inv.subtotal), sizeof(inv.subtotal))) return false;
+            if (!file.read(reinterpret_cast<char*>(&inv.totalAmount), sizeof(inv.totalAmount))) return false;
+            if (!readString(file, inv.invoiceDate)) return false;
+            if (!readString(file, inv.invoiceStatus)) return false;
+
+            bool duplicate = false;
+            for (const InvoiceData& existing : loaded)
+            {
+                if (existing.invoiceID == inv.invoiceID)
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate)
+            {
+                loaded.push_back(inv);
+            }
+        }
+
+        invoice = loaded;
+        file.close();
+        cout << "Loaded " << invoice.size() << " invoice record(s) from invoices.dat\n";
+        return true;
     }
 
     bool hasInvoiceID(int invoiceID) const
@@ -1777,6 +2241,7 @@ class InvoiceManager {
 
         invoice.push_back(newInvoice);
         saveToFile();
+        saveBinary();
 
         cout << "Invoice generated successfully! Total Amount: " << newInvoice.totalAmount << '\n';
     }
@@ -1872,6 +2337,7 @@ class InvoiceManager {
             {
                 inv.invoiceStatus = status;
                 saveToFile();
+                saveBinary();
                 return;
             }
         }
@@ -1934,13 +2400,88 @@ class PaymentManager {
             if (!getline(file, p.paymentMethod))
                 break;
 
-            payments.push_back(p);
+            if (!hasPaymentID(p.paymentID))
+            {
+                payments.push_back(p);
+            }
         }
 
         file.close();
 
         cout << "Loaded " << payments.size()
              << " payment record(s).\n";
+    }
+
+    void saveBinary()
+    {
+        ofstream file("payments.dat", ios::binary);
+
+        if (!file.is_open())
+        {
+            cout << "ERROR: Could not open payments.dat\n";
+            return;
+        }
+
+        size_t count = payments.size();
+        file.write(reinterpret_cast<const char*>(&count), sizeof(count));
+
+        for (const PaymentData& p : payments)
+        {
+            file.write(reinterpret_cast<const char*>(&p.paymentID), sizeof(p.paymentID));
+            file.write(reinterpret_cast<const char*>(&p.invoiceID), sizeof(p.invoiceID));
+            file.write(reinterpret_cast<const char*>(&p.amountPaid), sizeof(p.amountPaid));
+            writeString(file, p.paymentDate);
+            writeString(file, p.paymentMethod);
+        }
+
+        file.close();
+    }
+
+    bool loadBinary()
+    {
+        ifstream file("payments.dat", ios::binary);
+
+        if (!file.is_open())
+        {
+            return false;
+        }
+
+        size_t count = 0;
+        if (!file.read(reinterpret_cast<char*>(&count), sizeof(count)) || count > 100000)
+        {
+            file.close();
+            return false;
+        }
+
+        vector<PaymentData> loaded;
+        for (size_t i = 0; i < count; i++)
+        {
+            PaymentData p{};
+            if (!file.read(reinterpret_cast<char*>(&p.paymentID), sizeof(p.paymentID))) return false;
+            if (!file.read(reinterpret_cast<char*>(&p.invoiceID), sizeof(p.invoiceID))) return false;
+            if (!file.read(reinterpret_cast<char*>(&p.amountPaid), sizeof(p.amountPaid))) return false;
+            if (!readString(file, p.paymentDate)) return false;
+            if (!readString(file, p.paymentMethod)) return false;
+
+            bool duplicate = false;
+            for (const PaymentData& existing : loaded)
+            {
+                if (existing.paymentID == p.paymentID)
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate)
+            {
+                loaded.push_back(p);
+            }
+        }
+
+        payments = loaded;
+        file.close();
+        cout << "Loaded " << payments.size() << " payment record(s) from payments.dat\n";
+        return true;
     }
 
     bool hasPaymentID(int paymentID) const
@@ -2050,6 +2591,7 @@ class PaymentManager {
 
         payments.push_back(p);
         saveToFile();
+        saveBinary();
 
         double newTotalPaid = alreadyPaid + p.amountPaid;
         if (newTotalPaid >= inv.totalAmount)
@@ -2446,8 +2988,7 @@ void productMenu(ProductManager& p, Farmer& f) {
     } while (true);
 }
 
-void inventoryMenu(InventoryManager& inventory, ProductManager& products)
-{
+void inventoryMenu(InventoryManager& inventory, ProductManager& products) {
     int option;
     do {
         cout << "\n========== Inventory Management ==========\n";
@@ -2541,7 +3082,7 @@ void invoiceMenu(InvoiceManager& billing, OrderManager& orders, InventoryManager
         cout << "1. Generate Invoice\n";
         cout << "2. Search Invoice\n";
         cout << "3. Display Invoices\n";
-        cout << "4. Calculate Total\n";
+        cout << "4. Calculate Total\n"; 
         cout << "5. Main Menu\n";
         cout << "Enter your option: ";
         cin >> option;
@@ -2649,13 +3190,48 @@ int main() {
     PaymentManager pm;
     ReportManager r;
 
-    f.loadFromFile();
-    b.loadFromFile();
-    p.loadFromFile();
-    i.loadInventory();
-    o.loadFromFile();
-    im.loadFromFile();
-    pm.loadFromFile();
+    if (!f.loadBinary()) {
+        f.loadFromFile();
+        if (!f.getFarmers().empty()) {
+            f.saveBinary();
+        }
+    }
+    if (!b.loadBinary()) {
+        b.loadFromFile();
+        if (!b.getBuyers().empty()) {
+            b.saveBinary();
+        }
+    }
+    if (!p.loadBinary()) {
+        p.loadFromFile();
+        if (!p.getProducts().empty()) {
+            p.saveBinary();
+        }
+    }
+    if (!i.loadBinary()) {
+        i.loadInventory();
+        if (!i.inventory.empty()) {
+            i.saveBinary();
+        }
+    }
+    if (!o.loadBinary()) {
+        o.loadFromFile();
+        if (!o.getOrders().empty()) {
+            o.saveBinary();
+        }
+    }
+    if (!im.loadBinary()) {
+        im.loadFromFile();
+        if (!im.getInvoices().empty()) {
+            im.saveBinary();
+        }
+    }
+    if (!pm.loadBinary()) {
+        pm.loadFromFile();
+        if (!pm.getPayments().empty()) {
+            pm.saveBinary();
+        }
+    }
 
     int choice = 0;
 
