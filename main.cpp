@@ -1523,6 +1523,7 @@ class InventoryManager{
         void lowStockReport()
         {
             cout<<"-----------------Low Stock Report------------------\n";
+            int count = 0;
             for( size_t i=0 ; i<inventory.size() ; i++)
             {
                 if( inventory[i].availableQty < 10 )
@@ -1534,7 +1535,12 @@ class InventoryManager{
                     cout<<"Reserved Quantity : "<<inventory[i].reservedQty<<endl ;
                     cout<<"Sold Quantity : "<<inventory[i].soldQty<<endl ;
                     cout<<"---------------------------------------------------------\n";
+                    count++;
                 }
+            }
+            if (count == 0)
+            {
+                cout<<"No low-stock inventory lots found.\n";
             }
         }
 
@@ -2859,6 +2865,11 @@ class ReportManager {
         cout << "----------------- Revenue Report ------------------\n";
         const vector<InvoiceData>& allInvoices = billing.getInvoices();
         const vector<PaymentData>& allPayments = payments.getPayments();
+        if (allInvoices.empty())
+        {
+            cout << "No invoices available.\n";
+            return;
+        }
 
         double totalBilled = 0.0;
         for (const InvoiceData& inv : allInvoices)
@@ -2885,6 +2896,180 @@ class ReportManager {
              << "Total Billed Amount: " << totalBilled << '\n'
              << "Total Money Received: " << totalReceived << '\n'
              << "Total Outstanding Balance: " << outstandingBalance << '\n';
+    }
+
+    void dateSummaryReport(InvoiceManager& billing){
+        cout << "----------------- Date Summary Report ------------------\n";
+        const vector<InvoiceData>& allInvoices = billing.getInvoices();
+        if (allInvoices.empty())
+        {
+            cout << "No invoices available.\n";
+            return;
+        }
+
+        string dateFilter;
+        cout << "Enter Invoice Date (YYYY-MM-DD): ";
+        cin >> dateFilter;
+        if (!isValidDate(dateFilter))
+        {
+            return;
+        }
+
+        int matchCount = 0;
+        double totalAmount = 0.0;
+        for (const InvoiceData& inv : allInvoices)
+        {
+            if (inv.invoiceDate == dateFilter)
+            {
+                cout << "Invoice ID: " << inv.invoiceID << '\n'
+                     << "Order ID: " << inv.orderID << '\n'
+                     << "Buyer ID: " << inv.buyerID << '\n'
+                     << "Total Amount: " << inv.totalAmount << '\n'
+                     << "Status: " << inv.invoiceStatus << '\n'
+                     << "---------------------------------------------------------\n";
+                matchCount++;
+                totalAmount += inv.totalAmount;
+            }
+        }
+
+        if (matchCount == 0)
+        {
+            cout << "No invoices found for this date.\n";
+            return;
+        }
+
+        cout << "Total Invoices: " << matchCount << '\n'
+             << "Total Billed Amount: " << totalAmount << '\n';
+    }
+
+    void gradeSummaryReport(ProductManager& products){
+        cout << "----------------- Grade Summary Report ------------------\n";
+        const vector<productData>& allProducts = products.getProducts();
+        if (allProducts.empty())
+        {
+            cout << "No products available.\n";
+            return;
+        }
+
+        char gradeFilter;
+        cout << "Enter Grade (A, B, or C): ";
+        cin >> gradeFilter;
+        if (!isValidGrade(gradeFilter))
+        {
+            return;
+        }
+
+        int matchCount = 0;
+        int totalQty = 0;
+        for (const productData& prod : allProducts)
+        {
+            if (prod.grade == gradeFilter)
+            {
+                cout << "Product ID: " << prod.productID << '\n'
+                     << "Product Name: " << prod.productname << '\n'
+                     << "Price: " << prod.price << '\n'
+                     << "Quantity: " << prod.quantity << '\n'
+                     << "Harvest Date: " << prod.harvestdate << '\n'
+                     << "---------------------------------------------------------\n";
+                matchCount++;
+                totalQty += prod.quantity;
+            }
+        }
+
+        if (matchCount == 0)
+        {
+            cout << "No products found for this grade.\n";
+            return;
+        }
+
+        cout << "Total Products: " << matchCount << '\n'
+             << "Total Quantity: " << totalQty << '\n';
+    }
+
+    void pendingAndUnpaidReport(OrderManager& orders, InvoiceManager& billing){
+        cout << "----------------- Pending Orders & Unpaid Invoices ------------------\n";
+        int pendingCount = 0;
+        for (const orderData& ord : orders.getOrders())
+        {
+            if (ord.orderStatus == "Pending")
+            {
+                cout << "Pending Order ID: " << ord.orderID
+                     << " | Buyer ID: " << ord.buyerID
+                     << " | Lot ID: " << ord.lotID
+                     << " | Quantity: " << ord.quantity << '\n';
+                pendingCount++;
+            }
+        }
+        if (pendingCount == 0)
+        {
+            cout << "No pending orders found.\n";
+        }
+
+        int unpaidCount = 0;
+        for (const InvoiceData& inv : billing.getInvoices())
+        {
+            if (inv.invoiceStatus != "Paid")
+            {
+                cout << "Unpaid/Partial Invoice ID: " << inv.invoiceID
+                     << " | Order ID: " << inv.orderID
+                     << " | Amount: " << inv.totalAmount
+                     << " | Date: " << inv.invoiceDate
+                     << " | Status: " << inv.invoiceStatus << '\n';
+                unpaidCount++;
+            }
+        }
+        if (unpaidCount == 0)
+        {
+            cout << "No unpaid or partially paid invoices found.\n";
+        }
+    }
+
+    void filterOrdersByStatus(OrderManager& orders){
+        cout << "----------------- Filter Orders by Status ------------------\n";
+        const vector<orderData>& allOrders = orders.getOrders();
+        if (allOrders.empty())
+        {
+            cout << "No orders available.\n";
+            return;
+        }
+
+        cout << "1. Pending\n2. Confirmed\n3. Shipped\n4. Delivered\n5. Cancelled\n";
+        int statusChoice = readIntPrompt("Enter status choice: ");
+        string targetStatus;
+        switch (statusChoice)
+        {
+            case 1: targetStatus = "Pending"; break;
+            case 2: targetStatus = "Confirmed"; break;
+            case 3: targetStatus = "Shipped"; break;
+            case 4: targetStatus = "Delivered"; break;
+            case 5: targetStatus = "Cancelled"; break;
+            default:
+                cout << "Invalid status choice.\n";
+                return;
+        }
+
+        int matchCount = 0;
+        for (const orderData& ord : allOrders)
+        {
+            if (ord.orderStatus == targetStatus)
+            {
+                cout << "Order ID: " << ord.orderID << '\n'
+                     << "Buyer ID: " << ord.buyerID << '\n'
+                     << "Lot ID: " << ord.lotID << '\n'
+                     << "Quantity: " << ord.quantity << '\n'
+                     << "Status: " << ord.orderStatus << '\n'
+                     << "---------------------------------------------------------\n";
+                matchCount++;
+            }
+        }
+
+        if (matchCount == 0)
+        {
+            cout << "No matching orders found.\n";
+            return;
+        }
+
+        cout << "Total Matching Orders: " << matchCount << '\n';
     }
 
 };
@@ -3203,7 +3388,11 @@ void reportMenu(ReportManager& report, InventoryManager& inventory, ProductManag
         cout << "3. Buyer Order Report\n";
         cout << "4. Farmer Supply Report\n";
         cout << "5. Revenue Report\n";
-        cout << "6. Main Menu\n";
+        cout << "6. Date Summary Report\n";
+        cout << "7. Grade Summary Report\n";
+        cout << "8. Pending & Unpaid Exception Report\n";
+        cout << "9. Filter Orders by Status\n";
+        cout << "10. Main Menu\n";
         cout << "Enter your option: ";
 
         try {
@@ -3226,6 +3415,18 @@ void reportMenu(ReportManager& report, InventoryManager& inventory, ProductManag
                     report.revenueReport(billing, payments);
                     break;
                 case 6:
+                    report.dateSummaryReport(billing);
+                    break;
+                case 7:
+                    report.gradeSummaryReport(products);
+                    break;
+                case 8:
+                    report.pendingAndUnpaidReport(orders, billing);
+                    break;
+                case 9:
+                    report.filterOrdersByStatus(orders);
+                    break;
+                case 10:
                     return;
                 default:
                     cout << "Invalid option!\n";
