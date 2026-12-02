@@ -95,9 +95,9 @@ bool readString(ifstream& file, string& str) {
     return true;
 }
 
-int readMenuOption() {
-    int option;
-    if (!(cin >> option)) {
+int readIntInput() {
+    int value;
+    if (!(cin >> value)) {
         cin.clear();
         cin.ignore(numeric_limits<streamsize>::max(), '\n');
         throw invalid_argument("Invalid input! Please enter a number.");
@@ -107,11 +107,59 @@ int readMenuOption() {
         cin.ignore(numeric_limits<streamsize>::max(), '\n');
         throw invalid_argument("Invalid input! Please enter a number.");
     }
-    return option;
+    return value;
+}
+
+double readDoubleInput() {
+    double value;
+    if (!(cin >> value)) {
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        throw invalid_argument("Invalid input! Please enter a valid number.");
+    }
+    int nextChar = cin.peek();
+    if (nextChar != '\n' && nextChar != EOF && nextChar != ' ' && nextChar != '\t' && nextChar != '\r') {
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+        throw invalid_argument("Invalid input! Please enter a valid number.");
+    }
+    return value;
+}
+
+int readIntPrompt(const string& prompt) {
+    while (true) {
+        cout << prompt;
+        try {
+            return readIntInput();
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
+        }
+    }
+}
+
+double readDoublePrompt(const string& prompt) {
+    while (true) {
+        cout << prompt;
+        try {
+            return readDoubleInput();
+        } catch (const exception& e) {
+            cout << "Error: " << e.what() << '\n';
+        }
+    }
+}
+
+int readMenuOption() {
+    return readIntInput();
 }
 
 bool isBlank(const string& str){
-    if(str.empty()){
+    bool onlySpaces = true;
+    for (char ch : str) {
+        if (ch != ' ' && ch != '\t' && ch != '\r' && ch != '\n') {
+            onlySpaces = false;
+            break;
+        }
+    }
+    if(str.empty() || onlySpaces){
         cout << "Error: Field cannot be empty. \n";
         return true;
     }
@@ -290,8 +338,7 @@ public:
         } while (isBlank(f.name));
 
         do {
-            cout << "Age: ";
-            cin >> f.age;
+            f.age = readIntPrompt("Age: ");
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
         } while (!isValidAge(f.age));
 
@@ -311,8 +358,7 @@ public:
         } while (isBlank(f.village));
 
         do{
-            cout << "ID: ";
-            cin >> f.ID;
+            f.ID = readIntPrompt("ID: ");
             
             if (f.ID <= 0) {
                 cout << "Error: ID must be positive.\n";
@@ -334,9 +380,7 @@ public:
     }
 
     void searchFarmer() {
-        int id;
-        cout << "Enter farmer ID: ";
-        cin >> id;
+        int id = readIntPrompt("Enter farmer ID: ");
 
         for (const FarmerData& current : farmers) {
             if (current.ID == id) {
@@ -354,9 +398,7 @@ public:
     }
 
     void modifyFarmer() {
-        int searchID;
-        cout << "Enter farmer ID to update: ";
-        cin >> searchID;
+        int searchID = readIntPrompt("Enter farmer ID to update: ");
 
         for (FarmerData& current : farmers) {
             if (current.ID == searchID) {
@@ -368,8 +410,7 @@ public:
                 } while (isBlank(current.name));
 
                 do {
-                    cout << "New age: ";
-                    cin >> current.age;
+                    current.age = readIntPrompt("New age: ");
                     cin.ignore(numeric_limits<streamsize>::max(), '\n');
                 } while (!isValidAge(current.age));
 
@@ -415,10 +456,7 @@ public:
     }
 
     bool checkFarmerDetails() {
-        int checkID;
-
-        cout << "Enter the farmer ID which should be checked: ";
-        cin >> checkID;
+        int checkID = readIntPrompt("Enter the farmer ID which should be checked: ");
 
         for (size_t i = 0; i < farmers.size(); i++) {
             if (farmers[i].ID == checkID) {
@@ -584,8 +622,7 @@ public:
         } while (isBlank(b.name));
 
         do {
-            cout << "Age: ";
-            cin >> b.age;
+            b.age = readIntPrompt("Age: ");
             cin.ignore(numeric_limits<streamsize>::max(), '\n');
         } while (!isValidAge(b.age));
 
@@ -605,16 +642,15 @@ public:
         } while (isBlank(b.buyertype));
 
         do {
-            cout << "ID: ";
-            cin >> b.ID;
+            b.ID = readIntPrompt("ID: ");
 
-            if(b.ID < 0){
-                cout << "Error : Id cannot be negative";
+            if(b.ID <= 0){
+                cout << "Error: ID must be positive.\n";
                 continue;
             }
 
             if(checkBuyerExists(b.ID)){
-                cout <<  "Error : buyer already exists";
+                cout <<  "Error : buyer already exists\n";
                 continue;
             }
 
@@ -629,9 +665,7 @@ public:
     }
 
     void searchbuyer() {
-        int id;
-        cout << "Enter buyer ID: ";
-        cin >> id;
+        int id = readIntPrompt("Enter buyer ID: ");
 
         for (const BuyerData& current : buyers) {
             if (current.ID == id) {
@@ -649,9 +683,7 @@ public:
     }
 
     void modifybuyer() {
-        int searchID;
-        cout << "Enter buyer ID to update: ";
-        cin >> searchID;
+        int searchID = readIntPrompt("Enter buyer ID to update: ");
 
         for (BuyerData& current : buyers) {
             if (current.ID == searchID) {
@@ -663,8 +695,7 @@ public:
                 } while (isBlank(current.name));
 
                 do {
-                    cout << "New age: ";
-                    cin >> current.age;
+                    current.age = readIntPrompt("New age: ");
                     cin.ignore(numeric_limits<streamsize>::max(), '\n');
                 } while (!isValidAge(current.age));
 
@@ -710,10 +741,7 @@ public:
     }
 
     bool checkBuyerDetails() {
-        int checkID;
-
-        cout << "Enter the buyer ID which should be checked: ";
-        cin >> checkID;
+        int checkID = readIntPrompt("Enter the buyer ID which should be checked: ");
 
         for (size_t i = 0; i < buyers.size(); i++) {
             if (buyers[i].ID == checkID) {
@@ -921,8 +949,7 @@ public:
         productData p;
 
         do{
-            cout << "Product ID: ";
-            cin >> p.productID;
+            p.productID = readIntPrompt("Product ID: ");
 
             if (p.productID <= 0)
             {
@@ -939,8 +966,7 @@ public:
             break;
         } while (true);
 
-        cout << "Farmer ID: ";
-        cin >> p.farmerID;
+        p.farmerID = readIntPrompt("Farmer ID: ");
 
         if(!validateFarmerReference(f, p.farmerID))
         {
@@ -964,8 +990,7 @@ public:
 
         do
         {
-            cout << "Price: ";
-            cin >> p.price;
+            p.price = readDoublePrompt("Price: ");
         } while(!isValidPrice(p.price));
 
         cin.ignore(numeric_limits<streamsize>::max(), '\n');
@@ -978,8 +1003,7 @@ public:
 
         do
         {
-            cout << "Quantity: ";
-            cin >> p.quantity;
+            p.quantity = readIntPrompt("Quantity: ");
         } while(!validateQuantity(p.quantity));
 
         if(p.productID <= 0)
@@ -1020,10 +1044,7 @@ public:
 
     void modifyproduct()
     {
-        int modifyID;
-
-        cout << "Enter the product ID which should be modified : ";
-        cin >> modifyID;
+        int modifyID = readIntPrompt("Enter the product ID which should be modified : ");
 
         for(size_t i = 0; i < products.size(); i++)
         {
@@ -1048,8 +1069,7 @@ public:
 
                 do
                 {
-                    cout << "Product Price : ";
-                    cin >> products[i].price;
+                    products[i].price = readDoublePrompt("Product Price : ");
                 } while(!isValidPrice(products[i].price));
 
                 cin.ignore(numeric_limits<streamsize>::max(), '\n');
@@ -1062,8 +1082,7 @@ public:
 
                 do
                 {
-                    cout << "Product Quantity : ";
-                    cin >> products[i].quantity;
+                    products[i].quantity = readIntPrompt("Product Quantity : ");
                 } while(!validateQuantity(products[i].quantity));
 
                 saveToFile();
@@ -1083,8 +1102,7 @@ public:
         cout << "\n1. Sort by Product Name\n";
         cout << "2. Sort by Price\n";
         cout << "3. Sort by Quantity\n";
-        cout << "Enter your choice: ";
-        cin >> choice;
+        choice = readIntPrompt("Enter your choice: ");
 
         if(choice < 1 || choice > 3)
         {
@@ -1136,9 +1154,7 @@ public:
 
     void searchproduct() const
     {
-        int searchID;
-        cout << "Enter the product ID which should be searched : ";
-        cin >> searchID;
+        int searchID = readIntPrompt("Enter the product ID which should be searched : ");
 
         for (const productData& current : products)
         {
@@ -1283,8 +1299,7 @@ class InventoryManager{
         void addLot(ProductManager& products)
         {
             Inventory inv{};
-            cout << "Enter the lot ID: ";
-            cin >> inv.lotID;
+            inv.lotID = readIntPrompt("Enter the lot ID: ");
             if (inv.lotID <= 0) {
                 cout << "Invalid lot ID. Must be positive.\n";
                 return;
@@ -1296,15 +1311,13 @@ class InventoryManager{
                 }
             }
 
-            cout << "Enter the product ID: ";
-            cin >> inv.productID;
+            inv.productID = readIntPrompt("Enter the product ID: ");
             if (!products.hasProductID(inv.productID)) {
                 cout << "Error: Product ID does not exist. Lot rejected.\n";
                 return;
             }
 
-            cout << "Enter the harvested quantity: ";
-            cin >> inv.harvestedQty;
+            inv.harvestedQty = readIntPrompt("Enter the harvested quantity: ");
             if (inv.harvestedQty <= 0) {
                 cout << "Invalid harvested quantity!\n";
                 return;
@@ -1321,9 +1334,7 @@ class InventoryManager{
         void search ()
 
         {
-            int searchID ;
-            cout<<"Enter the lot ID which should be searched :";
-            cin>>searchID ;
+            int searchID = readIntPrompt("Enter the lot ID which should be searched :") ;
             for( size_t i=0 ; i<inventory.size() ; i++)
             {
                 if( inventory[i].lotID == searchID )
@@ -1345,21 +1356,19 @@ class InventoryManager{
         void modifyInventory()
 
         {
-            int searchID ;
-            cout<<"Enter the lot ID which should be modified :";
-            cin>>searchID ;
+            int searchID = readIntPrompt("Enter the lot ID which should be modified :") ;
             for( size_t i=0 ; i<inventory.size() ; i++)
             {
                 if( inventory[i].lotID == searchID )
                 {
                     cout<<" Lot found !"<<endl ;
-                    cout<<"Enter new harvested quantity :";
-                    cin>>inventory[i].harvestedQty ;
-                    if( inventory[i].harvestedQty <= 0 )
+                    int newHarvestedQty = readIntPrompt("Enter new harvested quantity :") ;
+                    if( newHarvestedQty <= 0 || newHarvestedQty < inventory[i].reservedQty + inventory[i].soldQty )
                     {
                         cout<<" Invalid harvested quantity !"<<endl ;
                         return ;
                     }
+                    inventory[i].harvestedQty = newHarvestedQty ;
                     inventory[i].availableQty = inventory[i].harvestedQty - inventory[i].reservedQty - inventory[i].soldQty ;
                     saveInventory() ;
                     saveBinary() ;
@@ -1373,17 +1382,14 @@ class InventoryManager{
 
         void checkAvailability()
         {
-            int searchID;
+            int searchID = readIntPrompt("Enter the lot ID :");
             int requiredQty;
-            cout<<"Enter the lot ID :";
-            cin>>searchID ;
             for( size_t i=0 ; i<inventory.size() ; i++)
             {
                 if( inventory[i].lotID == searchID )
                 {
                     cout<<" Lot found !"<<endl ;
-                    cout<<"Enter the requried Quantity :";
-                    cin>>requiredQty ;
+                    requiredQty = readIntPrompt("Enter the requried Quantity :");
                     if(requiredQty <= 0)
                     {
                         cout << "Invalid required quantity!" << endl;
@@ -1405,17 +1411,14 @@ class InventoryManager{
 
         void reserveQuantity()
         {
-            int searchID;
+            int searchID = readIntPrompt("Enter the lot ID :");
             int requiredQty;
-            cout<<"Enter the lot ID :";
-            cin>>searchID ;
             for( size_t i=0 ; i<inventory.size() ; i++)
             {
                 if( inventory[i].lotID == searchID )
                 {
                     cout<<" Lot found !"<<endl ;
-                    cout<<"Enter the requried Quantity :";
-                    cin>>requiredQty ;
+                    requiredQty = readIntPrompt("Enter the requried Quantity :");
                     if(requiredQty <= 0)
                     {
                         cout << "Invalid required quantity!" << endl;
@@ -1441,17 +1444,14 @@ class InventoryManager{
 
         void releaseStock ()
         {
-            int searchID;
+            int searchID = readIntPrompt("Enter the lot ID :");
             int requiredQty;
-            cout<<"Enter the lot ID :";
-            cin>>searchID ;
             for( size_t i=0 ; i<inventory.size() ; i++ )
             {
                 if( inventory[i].lotID == searchID )
                 {
                     cout<<" lot Found ! "<<endl ;
-                    cout<<" Enter the Quantity to be realeased :";
-                    cin>>requiredQty ;
+                    requiredQty = readIntPrompt(" Enter the Quantity to be realeased :");
                     if (requiredQty <= 0)
                     {
                         cout << "Invalid required quantity!" << endl;
@@ -1475,17 +1475,14 @@ class InventoryManager{
         
         void sellStock ()
         {
-            int searchID;
+            int searchID = readIntPrompt("Enter the lot ID :");
             int requiredQty;
-            cout<<"Enter the lot ID :";
-            cin>>searchID ;
             for( size_t i=0 ; i<inventory.size() ; i++ )
             {
                 if( inventory[i].lotID == searchID )
                 {
                     cout<<" lot Found ! "<<endl ;
-                    cout<<" Enter the Quantity to be sold :";
-                    cin>>requiredQty ;
+                    requiredQty = readIntPrompt(" Enter the Quantity to be sold :");
                     if (requiredQty <= 0)
                     {
                         cout << "Invalid required quantity!" << endl;
@@ -1791,8 +1788,7 @@ public:
     void addOrder(InventoryManager& inventory, Buyer& buyers){
         orderData newOrder{};
 
-        cout << "Enter Order ID: ";
-        cin >> newOrder.orderID;
+        newOrder.orderID = readIntPrompt("Enter Order ID: ");
 
         if (newOrder.orderID <= 0 ||
             hasOrderID(newOrder.orderID))
@@ -1801,8 +1797,7 @@ public:
             return;
         }
 
-        cout << "Enter Buyer ID: ";
-        cin >> newOrder.buyerID;
+        newOrder.buyerID = readIntPrompt("Enter Buyer ID: ");
 
         if (!buyers.hasBuyerID(newOrder.buyerID))
         {
@@ -1810,8 +1805,7 @@ public:
             return;
         }
 
-        cout << "Enter Lot ID: ";
-        cin >> newOrder.lotID;
+        newOrder.lotID = readIntPrompt("Enter Lot ID: ");
 
         if (!inventory.hasLot(newOrder.lotID))
         {
@@ -1819,8 +1813,7 @@ public:
             return;
         }
 
-        cout << "Enter Quantity: ";
-        cin >> newOrder.quantity;
+        newOrder.quantity = readIntPrompt("Enter Quantity: ");
 
         if (newOrder.quantity <= 0)
         {
@@ -1880,10 +1873,7 @@ public:
     }
 
     void searchOrder() const{
-        int searchID;
-
-        cout << "Enter Order ID: ";
-        cin >> searchID;
+        int searchID = readIntPrompt("Enter Order ID: ");
 
         for (const orderData& order : orders)
         {
@@ -1906,8 +1896,7 @@ public:
         int orderID;
         int choice;
 
-        cout << "Enter Order ID: ";
-        cin >> orderID;
+        orderID = readIntPrompt("Enter Order ID: ");
 
         for (orderData& order : orders)
         {
@@ -1921,8 +1910,7 @@ public:
             cout << "2. Ship\n";
             cout << "3. Deliver\n";
             cout << "4. Cancel\n";
-            cout << "Enter choice: ";
-            cin >> choice;
+            choice = readIntPrompt("Enter choice: ");
 
             string newStatus;
 
@@ -2221,8 +2209,7 @@ class InvoiceManager {
     void generateInvoice(OrderManager& orders, InventoryManager& inventory, ProductManager& products){
         InvoiceData newInvoice{};
 
-        cout << "Enter Invoice ID: ";
-        cin >> newInvoice.invoiceID;
+        newInvoice.invoiceID = readIntPrompt("Enter Invoice ID: ");
 
         if (newInvoice.invoiceID <= 0 || hasInvoiceID(newInvoice.invoiceID))
         {
@@ -2230,8 +2217,7 @@ class InvoiceManager {
             return;
         }
 
-        cout << "Enter Order ID: ";
-        cin >> newInvoice.orderID;
+        newInvoice.orderID = readIntPrompt("Enter Order ID: ");
 
         orderData ord{};
         if (!orders.getOrder(newInvoice.orderID, ord))
@@ -2288,9 +2274,7 @@ class InvoiceManager {
     }
 
     void searchInvoice() const{
-        int searchID;
-        cout << "Enter Invoice ID: ";
-        cin >> searchID;
+        int searchID = readIntPrompt("Enter Invoice ID: ");
 
         for (const InvoiceData& inv : invoice)
         {
@@ -2332,9 +2316,7 @@ class InvoiceManager {
     }
 
     void calculateTotal() const{
-        int searchID;
-        cout << "Enter Invoice ID: ";
-        cin >> searchID;
+        int searchID = readIntPrompt("Enter Invoice ID: ");
 
         for (const InvoiceData& inv : invoice)
         {
@@ -2552,8 +2534,7 @@ class PaymentManager {
     void recordPayment(InvoiceManager& billing){
         PaymentData p{};
 
-        cout << "Enter Payment ID: ";
-        cin >> p.paymentID;
+        p.paymentID = readIntPrompt("Enter Payment ID: ");
 
         if (p.paymentID <= 0 || hasPaymentID(p.paymentID))
         {
@@ -2561,8 +2542,7 @@ class PaymentManager {
             return;
         }
 
-        cout << "Enter Invoice ID: ";
-        cin >> p.invoiceID;
+        p.invoiceID = readIntPrompt("Enter Invoice ID: ");
 
         InvoiceData inv{};
         if (!billing.getInvoice(p.invoiceID, inv))
@@ -2581,8 +2561,7 @@ class PaymentManager {
         }
 
         cout << "Remaining Balance: " << remainingBalance << '\n';
-        cout << "Enter Amount to Pay: ";
-        cin >> p.amountPaid;
+        p.amountPaid = readDoublePrompt("Enter Amount to Pay: ");
 
         if (p.amountPaid <= 0)
         {
@@ -2609,8 +2588,7 @@ class PaymentManager {
         cout << "1. Cash\n";
         cout << "2. UPI\n";
         cout << "3. Bank Transfer\n";
-        cout << "Enter choice: ";
-        cin >> methodChoice;
+        methodChoice = readIntPrompt("Enter choice: ");
 
         if (methodChoice == 1)
         {
@@ -2648,9 +2626,7 @@ class PaymentManager {
     }
 
     void getBalance(InvoiceManager& billing){
-        int invID;
-        cout << "Enter Invoice ID: ";
-        cin >> invID;
+        int invID = readIntPrompt("Enter Invoice ID: ");
 
         InvoiceData inv{};
         if (!billing.getInvoice(invID, inv))
@@ -2689,9 +2665,7 @@ class PaymentManager {
     }
 
     void searchPayments() const{
-        int searchID;
-        cout << "Enter Payment ID: ";
-        cin >> searchID;
+        int searchID = readIntPrompt("Enter Payment ID: ");
 
         for (const PaymentData& p : payments)
         {
@@ -2808,9 +2782,7 @@ class ReportManager {
             return;
         }
 
-        int searchBuyerID;
-        cout << "Enter Buyer ID (or 0 for all buyers): ";
-        cin >> searchBuyerID;
+        int searchBuyerID = readIntPrompt("Enter Buyer ID (or 0 for all buyers): ");
 
         int matchCount = 0;
         int totalQty = 0;
@@ -2850,9 +2822,7 @@ class ReportManager {
             return;
         }
 
-        int searchFarmerID;
-        cout << "Enter Farmer ID (or 0 for all farmers): ";
-        cin >> searchFarmerID;
+        int searchFarmerID = readIntPrompt("Enter Farmer ID (or 0 for all farmers): ");
 
         int matchCount = 0;
         int totalQty = 0;
