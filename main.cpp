@@ -32,32 +32,7 @@ struct Inventory{
     int availableQty;
     int reservedQty;
     int soldQty;
-
-    // Operator overloading: -= reserves stock, += releases reserved stock
-    Inventory& operator-=(int qty) {
-        availableQty -= qty;
-        reservedQty += qty;
-        return *this;
-    }
-
-    Inventory& operator+=(int qty) {
-        reservedQty -= qty;
-        availableQty += qty;
-        return *this;
-    }
-
-    friend ostream& operator<<(ostream& os, const Inventory& item);
 };
-
-ostream& operator<<(ostream& os, const Inventory& item) {
-    os << "\nLot ID: " << item.lotID
-       << "\nProduct ID: " << item.productID
-       << "\nHarvested: " << item.harvestedQty
-       << "\nAvailable: " << item.availableQty
-       << "\nReserved: " << item.reservedQty
-       << "\nSold: " << item.soldQty << "\n";
-    return os;
-}
 
 struct productData{
     int productID;
@@ -67,10 +42,6 @@ struct productData{
     double price;
     string harvestdate;
     int quantity;
-
-    bool operator<(const productData& other) const {
-        return price < other.price;
-    }
 };
 
 struct orderData{
@@ -98,104 +69,6 @@ struct PaymentData{
     string paymentDate;
     string paymentMethod;  // Cash, UPI, Bank Transfer
 };
-
-// Abstract base class for persistent trading modules (inheritance & polymorphism)
-class DataModule {
-public:
-    virtual void saveToFile() = 0;
-    virtual void loadFromFile() = 0;
-    virtual void saveBinary() = 0;
-    virtual bool loadBinary() = 0;
-    virtual size_t recordCount() const = 0;
-    virtual ~DataModule() {}
-};
-
-// Function template: generic ID lookup across record vectors
-template <typename T, typename KeyFn>
-int findIndexById(const vector<T>& items, int targetId, KeyFn getKey) {
-    for (size_t i = 0; i < items.size(); ++i) {
-        if (getKey(items[i]) == targetId) {
-            return static_cast<int>(i);
-        }
-    }
-    return -1;
-}
-
-// Function template with explicit specialization for summary metric printing
-template <typename T>
-void printSummaryMetric(const string& label, const T& value) {
-    cout << label << ": " << value << '\n';
-}
-
-template <>
-inline void printSummaryMetric<double>(const string& label, const double& value) {
-    cout << label << ": " << value << '\n';
-}
-
-// Class template: accumulate numeric report metrics (total, count, maximum)
-template <typename T>
-class SummaryStats {
-    vector<T> values;
-public:
-    void add(const T& val) { values.push_back(val); }
-    size_t count() const { return values.size(); }
-    T total() const {
-        T sum = T();
-        for (const T& v : values) sum += v;
-        return sum;
-    }
-    T maximum() const {
-        if (values.empty()) return T();
-        T best = values[0];
-        for (const T& v : values) {
-            if (v > best) best = v;
-        }
-        return best;
-    }
-};
-
-// Explicit specialization of SummaryStats for string labels
-template <>
-class SummaryStats<string> {
-    vector<string> labels;
-public:
-    void add(const string& val) {
-        for (const string& existing : labels) {
-            if (existing == val) return;
-        }
-        labels.push_back(val);
-    }
-    size_t count() const { return labels.size(); }
-    string total() const {
-        string joined;
-        for (size_t i = 0; i < labels.size(); ++i) {
-            joined += (i > 0 ? ", " : "") + labels[i];
-        }
-        return joined;
-    }
-};
-
-// Recursion: cumulative sum of payments for a given invoice (or all payments when invoiceID == 0)
-double sumPaymentsRecursive(const vector<PaymentData>& payments, int invoiceID, size_t index = 0) {
-    if (index >= payments.size()) return 0.0;
-    double current = (invoiceID == 0 || payments[index].invoiceID == invoiceID) ? payments[index].amountPaid : 0.0;
-    return current + sumPaymentsRecursive(payments, invoiceID, index + 1);
-}
-
-// Function pointer type and comparators for product sorting
-typedef bool (*ProductComparator)(const productData&, const productData&);
-
-inline bool compareProductByName(const productData& a, const productData& b) {
-    return a.productname > b.productname;
-}
-
-inline bool compareProductByPrice(const productData& a, const productData& b) {
-    return b < a;  // uses overloaded operator< on productData
-}
-
-inline bool compareProductByQty(const productData& a, const productData& b) {
-    return a.quantity > b.quantity;
-}
 
 void writeString(ofstream& file, const string& str) {
     size_t len = str.size();
@@ -333,11 +206,11 @@ bool isValidAge(int age){
     return true;
 }
 
-class Farmer : public DataModule {
+class Farmer {
     vector<FarmerData> farmers;
 
 public:
-    void saveToFile() override {
+    void saveToFile() {
         ofstream file("farmers.txt");
 
         if (!file.is_open()) {
@@ -358,7 +231,7 @@ public:
         cout << "Farmer data saved to: " << filesystem::absolute("farmers.txt").string() << '\n';
     }
 
-    void loadFromFile() override {
+    void loadFromFile() {
         ifstream file("farmers.txt");
 
         if (!file.is_open()) {
@@ -388,7 +261,7 @@ public:
         cout << "Loaded " << farmers.size() << " farmer record(s) from farmers.txt\n";
     }
 
-    void saveBinary() override {
+    void saveBinary() {
         ofstream file("farmers.dat", ios::binary);
 
         if (!file.is_open()) {
@@ -411,7 +284,7 @@ public:
         file.close();
     }
 
-    bool loadBinary() override {
+    bool loadBinary() {
         ifstream file("farmers.dat", ios::binary);
 
         if (!file.is_open()) {
@@ -604,11 +477,12 @@ public:
     }
 
     bool checkFarmerExists(int id) const {
-        return findIndexById(farmers, id, [](const FarmerData& f) { return f.ID; }) != -1;
-    }
-
-    size_t recordCount() const override {
-        return farmers.size();
+        for (const FarmerData& farmer : farmers) {
+            if (farmer.ID == id) {
+                return true;
+            }
+        }
+        return false;
     }
 
     const vector<FarmerData>& getFarmers() const {
@@ -616,11 +490,11 @@ public:
     }
 };
 
-class Buyer : public DataModule {
+class Buyer {
     vector<BuyerData> buyers;
 
 public:
-    void saveToFile() override {
+    void saveToFile() {
         ofstream file("buyers.txt");
 
         if (!file.is_open()) {
@@ -641,7 +515,7 @@ public:
         cout << "Buyer data saved to: " << filesystem::absolute("buyers.txt").string() << '\n';
     }
 
-    void loadFromFile() override {
+    void loadFromFile() {
         ifstream file("buyers.txt");
 
         if (!file.is_open()) {
@@ -671,7 +545,7 @@ public:
         cout << "Loaded " << buyers.size() << " buyer record(s) from buyers.txt\n";
     }
 
-    void saveBinary() override {
+    void saveBinary() {
         ofstream file("buyers.dat", ios::binary);
 
         if (!file.is_open()) {
@@ -694,7 +568,7 @@ public:
         file.close();
     }
 
-    bool loadBinary() override {
+    bool loadBinary() {
         ifstream file("buyers.dat", ios::binary);
 
         if (!file.is_open()) {
@@ -880,16 +754,22 @@ public:
 
     bool hasBuyerID(int buyerID) const
     {
-        return findIndexById(buyers, buyerID, [](const BuyerData& b) { return b.ID; }) != -1;
+        for (const BuyerData& buyer : buyers)
+        {
+            if (buyer.ID == buyerID)
+                return true;
+        }
+
+        return false;
     }
 
     bool checkBuyerExists(int ID) const{
-        return hasBuyerID(ID);
-    }
-
-    size_t recordCount() const override
-    {
-        return buyers.size();
+        for(const BuyerData& buyer : buyers){
+            if(buyer.ID == ID){
+                return true;
+            }   
+        }
+        return false;
     }
      
     const vector<BuyerData>& getBuyers() const
@@ -898,12 +778,12 @@ public:
     }
 };
 
-class ProductManager : public DataModule {
+class ProductManager {
     vector<productData> products;
 
 public:
 
-    void saveToFile() override {
+    void saveToFile() {
         ofstream file("products.txt");
 
         if (!file.is_open()) {
@@ -925,7 +805,7 @@ public:
         cout << "Product data saved to: " << filesystem::absolute("products.txt").string() << '\n';
     }
 
-    void loadFromFile() override {
+    void loadFromFile() {
         ifstream file("products.txt");
 
         if (!file.is_open()) {
@@ -958,7 +838,7 @@ public:
         cout << "Loaded " << products.size() << " product record(s) from products.txt\n";
     }
 
-    void saveBinary() override {
+    void saveBinary() {
         ofstream file("products.dat", ios::binary);
 
         if (!file.is_open()) {
@@ -982,7 +862,7 @@ public:
         file.close();
     }
 
-    bool loadBinary() override {
+    bool loadBinary() {
         ifstream file("products.dat", ios::binary);
 
         if (!file.is_open()) {
@@ -1031,12 +911,10 @@ public:
 
     bool hasProductID(int productID) const
     {
-        return findIndexById(products, productID, [](const productData& p) { return p.productID; }) != -1;
-    }
-
-    size_t recordCount() const override
-    {
-        return products.size();
+        for (const productData& product : products) {
+            if (product.productID == productID) return true;
+        }
+        return false;
     }
 
     double getProductPrice(int productID) const
@@ -1238,18 +1116,31 @@ public:
             return;
         }
 
-        ProductComparator comparators[] = {
-            compareProductByName,
-            compareProductByPrice,
-            compareProductByQty
-        };
-        ProductComparator cmp = comparators[choice - 1];
-
         for(size_t i = 0; i + 1 < products.size(); i++)
         {
             for(size_t j = 0; j + i + 1 < products.size(); j++)
             {
-                if(cmp(products[j], products[j+1]))
+                bool swapNeeded = false;
+
+                if(choice == 1 &&
+                   products[j].productname > products[j+1].productname)
+                {
+                    swapNeeded = true;
+                }
+
+                else if(choice == 2 &&
+                        products[j].price > products[j+1].price)
+                {
+                    swapNeeded = true;
+                }
+
+                else if(choice == 3 &&
+                        products[j].quantity > products[j+1].quantity)
+                {
+                    swapNeeded = true;
+                }
+
+                if(swapNeeded)
                 {
                     swap(products[j], products[j+1]);
                 }
@@ -1285,28 +1176,10 @@ public:
     }
 };
 
-class InventoryManager : public DataModule {
-    vector<Inventory> inventory;
+class InventoryManager{
+    public:
 
-    friend class OrderManager;
-    friend class ReportManager;
-
-public:
-
-        void saveToFile() override
-        {
-            saveInventory();
-        }
-
-        void loadFromFile() override
-        {
-            loadInventory();
-        }
-
-        size_t recordCount() const override
-        {
-            return inventory.size();
-        }
+        vector<Inventory> inventory;
 
         void saveInventory()
         {
@@ -1349,7 +1222,7 @@ public:
             fin.close();
         }
 
-        void saveBinary() override
+        void saveBinary()
         {
             ofstream file("inventory.dat", ios::binary);
 
@@ -1375,7 +1248,7 @@ public:
             file.close();
         }
 
-        bool loadBinary() override
+        bool loadBinary()
         {
             ifstream file("inventory.dat", ios::binary);
 
@@ -1638,7 +1511,12 @@ public:
                 return;
             }
             for (const Inventory& item : inventory) {
-                cout << item;
+                cout << "\nLot ID: " << item.lotID
+                     << "\nProduct ID: " << item.productID
+                     << "\nHarvested: " << item.harvestedQty
+                     << "\nAvailable: " << item.availableQty
+                     << "\nReserved: " << item.reservedQty
+                     << "\nSold: " << item.soldQty << "\n";
             }
         }
 
@@ -1668,7 +1546,13 @@ public:
 
         bool hasLot(int lotID) const
         {
-            return findIndexById(inventory, lotID, [](const Inventory& item) { return item.lotID; }) != -1;
+            for (const Inventory& item : inventory)
+            {
+                if (item.lotID == lotID)
+                    return true;
+            }
+
+            return false;
         }
 
         bool reserveQuantity(int lotID, int quantity)
@@ -1683,7 +1567,8 @@ public:
                     if (item.availableQty < quantity)
                         return false;
 
-                    item -= quantity;
+                    item.availableQty -= quantity;
+                    item.reservedQty += quantity;
                     saveInventory();
                     saveBinary();
                     return true;
@@ -1705,7 +1590,8 @@ public:
                     if (item.reservedQty < quantity)
                         return false;
 
-                    item += quantity;
+                    item.reservedQty -= quantity;
+                    item.availableQty += quantity;
                     saveInventory();
                     saveBinary();
                     return true;
@@ -1749,12 +1635,12 @@ public:
         }
 };
 
-class OrderManager : public DataModule {
+class OrderManager{
     vector<orderData> orders;
 
 public:
 
-    void saveToFile() override
+    void saveToFile()
     {
         ofstream file("orders.txt");
 
@@ -1776,7 +1662,7 @@ public:
         file.close();
     }
 
-    void loadFromFile() override
+    void loadFromFile()
     {
         ifstream file("orders.txt");
 
@@ -1822,7 +1708,7 @@ public:
              << " order record(s).\n";
     }
 
-    void saveBinary() override
+    void saveBinary()
     {
         ofstream file("orders.dat", ios::binary);
 
@@ -1847,7 +1733,7 @@ public:
         file.close();
     }
 
-    bool loadBinary() override
+    bool loadBinary()
     {
         ifstream file("orders.dat", ios::binary);
 
@@ -1896,12 +1782,13 @@ public:
 
     bool hasOrderID(int orderID) const
     {
-        return findIndexById(orders, orderID, [](const orderData& ord) { return ord.orderID; }) != -1;
-    }
+        for (const orderData& order : orders)
+        {
+            if (order.orderID == orderID)
+                return true;
+        }
 
-    size_t recordCount() const override
-    {
-        return orders.size();
+        return false;
     }
 
     void addOrder(InventoryManager& inventory, Buyer& buyers){
@@ -2147,11 +2034,11 @@ public:
     }
 };
 
-class InvoiceManager : public DataModule {
+class InvoiceManager {
     vector<InvoiceData> invoice;
 
     public:
-    void saveToFile() override {
+    void saveToFile(){
         ofstream file("invoices.txt");
 
         if (!file.is_open())
@@ -2174,7 +2061,7 @@ class InvoiceManager : public DataModule {
         file.close();
     }
 
-    void loadFromFile() override {
+    void loadFromFile(){
         ifstream file("invoices.txt");
 
         if (!file.is_open())
@@ -2227,7 +2114,7 @@ class InvoiceManager : public DataModule {
              << " invoice record(s).\n";
     }
 
-    void saveBinary() override
+    void saveBinary()
     {
         ofstream file("invoices.dat", ios::binary);
 
@@ -2254,7 +2141,7 @@ class InvoiceManager : public DataModule {
         file.close();
     }
 
-    bool loadBinary() override
+    bool loadBinary()
     {
         ifstream file("invoices.dat", ios::binary);
 
@@ -2305,12 +2192,13 @@ class InvoiceManager : public DataModule {
 
     bool hasInvoiceID(int invoiceID) const
     {
-        return findIndexById(invoice, invoiceID, [](const InvoiceData& inv) { return inv.invoiceID; }) != -1;
-    }
+        for (const InvoiceData& inv : invoice)
+        {
+            if (inv.invoiceID == invoiceID)
+                return true;
+        }
 
-    size_t recordCount() const override
-    {
-        return invoice.size();
+        return false;
     }
 
     bool hasInvoiceForOrder(int orderID) const
@@ -2485,11 +2373,11 @@ class InvoiceManager : public DataModule {
     }
 };
 
-class PaymentManager : public DataModule {
+class PaymentManager {
     vector<PaymentData> payments;
 
     public:
-    void saveToFile() override {
+    void saveToFile(){
         ofstream file("payments.txt");
 
         if (!file.is_open())
@@ -2510,7 +2398,7 @@ class PaymentManager : public DataModule {
         file.close();
     }
     
-    void loadFromFile() override {
+    void loadFromFile(){
         ifstream file("payments.txt");
 
         if (!file.is_open())
@@ -2553,7 +2441,7 @@ class PaymentManager : public DataModule {
              << " payment record(s).\n";
     }
 
-    void saveBinary() override
+    void saveBinary()
     {
         ofstream file("payments.dat", ios::binary);
 
@@ -2578,7 +2466,7 @@ class PaymentManager : public DataModule {
         file.close();
     }
 
-    bool loadBinary() override
+    bool loadBinary()
     {
         ifstream file("payments.dat", ios::binary);
 
@@ -2627,17 +2515,26 @@ class PaymentManager : public DataModule {
 
     bool hasPaymentID(int paymentID) const
     {
-        return findIndexById(payments, paymentID, [](const PaymentData& p) { return p.paymentID; }) != -1;
-    }
+        for (const PaymentData& p : payments)
+        {
+            if (p.paymentID == paymentID)
+                return true;
+        }
 
-    size_t recordCount() const override
-    {
-        return payments.size();
+        return false;
     }
 
     double getTotalPaidForInvoice(int invoiceID) const
     {
-        return sumPaymentsRecursive(payments, invoiceID);
+        double total = 0.0;
+        for (const PaymentData& p : payments)
+        {
+            if (p.invoiceID == invoiceID)
+            {
+                total += p.amountPaid;
+            }
+        }
+        return total;
     }
 
     void recordPayment(InvoiceManager& billing){
@@ -2845,8 +2742,9 @@ class ReportManager {
             return;
         }
 
+        int completedCount = 0;
         int totalQuantitySold = 0;
-        SummaryStats<double> salesTotals;
+        double totalSalesRevenue = 0.0;
 
         for (const orderData& ord : allOrders)
         {
@@ -2864,21 +2762,21 @@ class ReportManager {
                      << "Total: " << orderTotal << '\n'
                      << "---------------------------------------------------------\n";
 
+                completedCount++;
                 totalQuantitySold += ord.quantity;
-                salesTotals.add(orderTotal);
+                totalSalesRevenue += orderTotal;
             }
         }
 
-        if (salesTotals.count() == 0)
+        if (completedCount == 0)
         {
             cout << "No completed sales found.\n";
             return;
         }
 
-        printSummaryMetric("Total Completed Sales", salesTotals.count());
-        printSummaryMetric("Total Quantity Sold", totalQuantitySold);
-        printSummaryMetric("Total Sales Revenue", salesTotals.total());
-        printSummaryMetric("Highest Single Order Revenue", salesTotals.maximum());
+        cout << "Total Completed Sales: " << completedCount << '\n'
+             << "Total Quantity Sold: " << totalQuantitySold << '\n'
+             << "Total Sales Revenue: " << totalSalesRevenue << '\n';
     }
 
     void buyerOrderReport(OrderManager& orders, Buyer& buyers){
@@ -2973,8 +2871,7 @@ class ReportManager {
             return;
         }
 
-        SummaryStats<double> invoiceStats;
-        SummaryStats<string> statusLabels;
+        double totalBilled = 0.0;
         for (const InvoiceData& inv : allInvoices)
         {
             cout << "Invoice ID: " << inv.invoiceID << '\n'
@@ -2984,19 +2881,21 @@ class ReportManager {
                  << "Status: " << inv.invoiceStatus << '\n'
                  << "---------------------------------------------------------\n";
 
-            invoiceStats.add(inv.totalAmount);
-            statusLabels.add(inv.invoiceStatus);
+            totalBilled += inv.totalAmount;
         }
 
-        double totalBilled = invoiceStats.total();
-        double totalReceived = sumPaymentsRecursive(allPayments, 0);
+        double totalReceived = 0.0;
+        for (const PaymentData& p : allPayments)
+        {
+            totalReceived += p.amountPaid;
+        }
+
         double outstandingBalance = totalBilled - totalReceived;
 
-        printSummaryMetric("Total Invoices", allInvoices.size());
-        printSummaryMetric("Total Billed Amount", totalBilled);
-        printSummaryMetric("Total Money Received", totalReceived);
-        printSummaryMetric("Total Outstanding Balance", outstandingBalance);
-        printSummaryMetric("Invoice Statuses Present", statusLabels.total());
+        cout << "Total Invoices: " << allInvoices.size() << '\n'
+             << "Total Billed Amount: " << totalBilled << '\n'
+             << "Total Money Received: " << totalReceived << '\n'
+             << "Total Outstanding Balance: " << outstandingBalance << '\n';
     }
 
     void dateSummaryReport(InvoiceManager& billing){
@@ -3479,32 +3378,8 @@ void paymentMenu(PaymentManager& payment, InvoiceManager& billing) {
     } while (true);
 }
 
-// Function pointer dispatch wrappers for report menu operations
-typedef void (*ReportAction)(ReportManager&, InventoryManager&, ProductManager&, OrderManager&, Buyer&, Farmer&, InvoiceManager&, PaymentManager&);
-
-static void runStockReport(ReportManager& r, InventoryManager& inv, ProductManager& prod, OrderManager&, Buyer&, Farmer&, InvoiceManager&, PaymentManager&) { r.stockReport(inv, prod); }
-static void runSalesReport(ReportManager& r, InventoryManager& inv, ProductManager& prod, OrderManager& ord, Buyer&, Farmer&, InvoiceManager&, PaymentManager&) { r.salesReport(ord, inv, prod); }
-static void runBuyerOrderReport(ReportManager& r, InventoryManager&, ProductManager&, OrderManager& ord, Buyer& buy, Farmer&, InvoiceManager&, PaymentManager&) { r.buyerOrderReport(ord, buy); }
-static void runFarmerSupplyReport(ReportManager& r, InventoryManager&, ProductManager& prod, OrderManager&, Buyer&, Farmer& farm, InvoiceManager&, PaymentManager&) { r.farmerSupplyReport(prod, farm); }
-static void runRevenueReport(ReportManager& r, InventoryManager&, ProductManager&, OrderManager&, Buyer&, Farmer&, InvoiceManager& bill, PaymentManager& pay) { r.revenueReport(bill, pay); }
-static void runDateSummaryReport(ReportManager& r, InventoryManager&, ProductManager&, OrderManager&, Buyer&, Farmer&, InvoiceManager& bill, PaymentManager&) { r.dateSummaryReport(bill); }
-static void runGradeSummaryReport(ReportManager& r, InventoryManager&, ProductManager& prod, OrderManager&, Buyer&, Farmer&, InvoiceManager&, PaymentManager&) { r.gradeSummaryReport(prod); }
-static void runPendingUnpaidReport(ReportManager& r, InventoryManager&, ProductManager&, OrderManager& ord, Buyer&, Farmer&, InvoiceManager& bill, PaymentManager&) { r.pendingAndUnpaidReport(ord, bill); }
-static void runFilterOrdersReport(ReportManager& r, InventoryManager&, ProductManager&, OrderManager& ord, Buyer&, Farmer&, InvoiceManager&, PaymentManager&) { r.filterOrdersByStatus(ord); }
-
 void reportMenu(ReportManager& report, InventoryManager& inventory, ProductManager& products, OrderManager& orders, Buyer& buyers, Farmer& farmers, InvoiceManager& billing, PaymentManager& payments) {
     int option;
-    ReportAction reportActions[] = {
-        runStockReport,
-        runSalesReport,
-        runBuyerOrderReport,
-        runFarmerSupplyReport,
-        runRevenueReport,
-        runDateSummaryReport,
-        runGradeSummaryReport,
-        runPendingUnpaidReport,
-        runFilterOrdersReport
-    };
 
     do {
         cout << "\n========== Report Management ==========\n";
@@ -3523,13 +3398,38 @@ void reportMenu(ReportManager& report, InventoryManager& inventory, ProductManag
         try {
             option = readMenuOption();
 
-            if (option == 10) {
-                return;
-            }
-            if (option >= 1 && option <= 9) {
-                reportActions[option - 1](report, inventory, products, orders, buyers, farmers, billing, payments);
-            } else {
-                cout << "Invalid option!\n";
+            switch (option) {
+                case 1:
+                    report.stockReport(inventory, products);
+                    break;
+                case 2:
+                    report.salesReport(orders, inventory, products);
+                    break;
+                case 3:
+                    report.buyerOrderReport(orders, buyers);
+                    break;
+                case 4:
+                    report.farmerSupplyReport(products, farmers);
+                    break;
+                case 5:
+                    report.revenueReport(billing, payments);
+                    break;
+                case 6:
+                    report.dateSummaryReport(billing);
+                    break;
+                case 7:
+                    report.gradeSummaryReport(products);
+                    break;
+                case 8:
+                    report.pendingAndUnpaidReport(orders, billing);
+                    break;
+                case 9:
+                    report.filterOrdersByStatus(orders);
+                    break;
+                case 10:
+                    return;
+                default:
+                    cout << "Invalid option!\n";
             }
         } catch (const exception& e) {
             cout << "Error: " << e.what() << '\n';
@@ -3547,13 +3447,46 @@ int main() {
     PaymentManager pm;
     ReportManager r;
 
-    DataModule* modules[] = { &f, &b, &p, &i, &o, &im, &pm };
-    for (DataModule* mod : modules) {
-        if (!mod->loadBinary()) {
-            mod->loadFromFile();
-            if (mod->recordCount() > 0) {
-                mod->saveBinary();
-            }
+    if (!f.loadBinary()) {
+        f.loadFromFile();
+        if (!f.getFarmers().empty()) {
+            f.saveBinary();
+        }
+    }
+    if (!b.loadBinary()) {
+        b.loadFromFile();
+        if (!b.getBuyers().empty()) {
+            b.saveBinary();
+        }
+    }
+    if (!p.loadBinary()) {
+        p.loadFromFile();
+        if (!p.getProducts().empty()) {
+            p.saveBinary();
+        }
+    }
+    if (!i.loadBinary()) {
+        i.loadInventory();
+        if (!i.inventory.empty()) {
+            i.saveBinary();
+        }
+    }
+    if (!o.loadBinary()) {
+        o.loadFromFile();
+        if (!o.getOrders().empty()) {
+            o.saveBinary();
+        }
+    }
+    if (!im.loadBinary()) {
+        im.loadFromFile();
+        if (!im.getInvoices().empty()) {
+            im.saveBinary();
+        }
+    }
+    if (!pm.loadBinary()) {
+        pm.loadFromFile();
+        if (!pm.getPayments().empty()) {
+            pm.saveBinary();
         }
     }
 
